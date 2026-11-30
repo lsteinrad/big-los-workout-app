@@ -1,8 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { PlatformSafetyConfiguration } from "../src/components/PlatformSafetyConfiguration";
 import {
   createWorkout, getProgress, interrupt, openWorkoutStorage, pause, restoreSnapshot,
   resume, stop, tick, toSessionRecord, validateBackup, validateSnapshot,
-  WorkoutStorageError,
+  validatePlatformSafetyConfiguration, WorkoutStorageError,
 } from "../src/engine";
 
 const intervals = [{ id: "first", seconds: 2 }, { id: "second", seconds: 3 }];
@@ -10,6 +13,25 @@ const create = (sessionId = "session") => createWorkout(intervals, 0, { sessionI
 const running = () => tick(tick(create(), 2_500), 5_000);
 const finished = () => tick(tick(running(), 7_000), 10_000);
 const json = <T>(value: T): T => JSON.parse(JSON.stringify(value));
+const platform = {
+  manufacturer: "Example", model: "Model A", userWeight: 80, ratedCapacity: 100,
+  weightUnit: "kg" as const, manualSource: "Model A manual, edition 1",
+  manufacturerLimits: "User-transcribed device limits", manualReviewed: true,
+  clinicianClearance: false,
+};
+
+describe("platform configuration presentation", () => {
+  it("always reports unavailable, including for affirmative user attestations", () => {
+    for (const initialConfiguration of [null, { ...platform, clinicianClearance: true }]) {
+      const markup = renderToStaticMarkup(createElement(PlatformSafetyConfiguration, {
+        initialConfiguration, onSave: async () => {},
+      }));
+      expect(markup).toContain("Platform unavailable");
+      expect(markup).toContain("not been independently verified");
+      expect(markup).toContain("does not enable the platform");
+    }
+  });
+});
 
 describe("confirmed timestamp workout engine", () => {
   it("keeps preparation outside active time and crosses preparation with an exact remainder", () => {
@@ -326,7 +348,7 @@ describe("explicit local IndexedDB storage contract", () => {
     await storage.saveProgress(finished());
     const backup = await storage.exportBackup(20_000);
     for (const invalid of [
-      "{bad", { ...backup, version: 2 }, { ...backup, sessions: [...backup.sessions, ...backup.sessions] },
+      "{bad", { ...backup, version: 3 }, { ...backup, sessions: [...backup.sessions, ...backup.sessions] },
       { ...backup, snapshot: { ...running(), activeMs: 20_000 } },
       { ...backup, sessions: [{ ...backup.sessions[0], totalMs: 1 }] },
       { ...backup, metrics: [{ id: "bad", value: NaN }] },
@@ -339,6 +361,75 @@ describe("explicit local IndexedDB storage contract", () => {
     storage.close();
   });
 
+      it("persists only validated user-reported platform configuration independently of workouts", async () => {
+        const memory = memoryIndexedDB();
+        const storage = await openWorkoutStorage({ indexedDB: memory.factory });
+        await storage.saveProgress(finished());
+        await storage.savePlatformSafetyConfiguration(platform);
+        storage.close();
+        const reopened = await openWorkoutStorage({ indexedDB: memory.factory });
+        expect(await reopened.loadPlatformSafetyConfiguration()).toEqual(platform);
+        expect(await reopened.getSession("session")).toEqual(toSessionRecord(finished()));
+        expect(await reopened.loadSnapshot()).toEqual(finished());
+        for (const patch of [
+          { manufacturer: " " }, { model: "" }, { manualSource: "" }, { manufacturerLimits: "" },
+          { userWeight: 0 }, { userWeight: Infinity }, { ratedCapacity: -1 }, { ratedCapacity: NaN },
+          { weightUnit: "stone" }, { manualReviewed: "yes" }, { clinicianClearance: null },
+        ]) {
+          expect(() => validatePlatformSafetyConfiguration({ ...platform, ...patch })).toThrow();
+          await expect(reopened.savePlatformSafetyConfiguration({ ...platform, ...patch } as typeof platform))
+            .rejects.toMatchObject({ operation: "savePlatformSafetyConfiguration" });
+          expect(await reopened.loadPlatformSafetyConfiguration()).toEqual(platform);
+        }
+        await reopened.clearPlatformSafetyConfiguration();
+        expect(await reopened.loadPlatformSafetyConfiguration()).toBeNull();
+        expect(await reopened.loadSnapshot()).toEqual(finished());
+        reopened.close();
+      });
+
+      it("round-trips v2 configuration and retains it for legacy v1 imports", async () => {
+        const storage = await openWorkoutStorage({ indexedDB: memoryIndexedDB().factory });
+        await storage.saveProgress(finished());
+        await storage.savePlatformSafetyConfiguration(platform);
+        const backup = await storage.exportBackup(20_000);
+        expect(backup.version).toBe(2);
+        expect(validateBackup(JSON.stringify(backup)).platformSafetyConfiguration).toEqual(platform);
+        await storage.clearPlatformSafetyConfiguration();
+        await storage.restoreBackup(JSON.stringify(backup), "replace");
+        expect(await storage.loadPlatformSafetyConfiguration()).toEqual(platform);
+        const { platformSafetyConfiguration: _ignored, ...rest } = backup;
+        const legacy = { ...rest, version: 1 };
+        expect(validateBackup(legacy).platformSafetyConfiguration).toBeNull();
+        await storage.restoreBackup(JSON.stringify(legacy), "merge");
+        expect(await storage.loadPlatformSafetyConfiguration()).toEqual(platform);
+        await storage.restoreBackup(legacy, "replace");
+        expect(await storage.loadPlatformSafetyConfiguration()).toEqual(platform);
+        await storage.restoreBackup({ ...backup, platformSafetyConfiguration: null }, "merge");
+        expect(await storage.loadPlatformSafetyConfiguration()).toBeNull();
+        storage.close();
+      });
+
+      it("rejects malformed configuration and rolls back a failed restore atomically", async () => {
+        const memory = memoryIndexedDB();
+        const storage = await openWorkoutStorage({ indexedDB: memory.factory });
+        await storage.saveProgress(finished());
+        await storage.savePlatformSafetyConfiguration(platform);
+        const before = await storage.exportBackup(20_000);
+        for (const invalid of [
+          { ...before, platformSafetyConfiguration: undefined },
+          { ...before, platformSafetyConfiguration: { ...platform, ratedCapacity: 0 } },
+        ]) {
+          await expect(storage.restoreBackup(invalid, "replace")).rejects.toMatchObject({ operation: "restoreBackup" });
+          expect(await storage.exportBackup(20_000)).toEqual(before);
+        }
+        memory.controls.abortCommit = true;
+        await expect(storage.restoreBackup({
+          ...before, sessions: [], snapshot: null,
+          platformSafetyConfiguration: { ...platform, model: "Other" },
+        }, "replace")).rejects.toMatchObject({ operation: "restoreBackup" });
+        expect(await storage.exportBackup(20_000)).toEqual(before);
+        storage.close();
+      });
   it("never acknowledges request success as commit success and rolls back a failed save/restore", async () => {
     const memory = memoryIndexedDB();
     const storage = await openWorkoutStorage({ indexedDB: memory.factory });

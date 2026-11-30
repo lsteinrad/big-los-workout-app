@@ -5,47 +5,47 @@ type Movement =
   | 'curl' | 'chestPress' | 'row' | 'lateralRaise' | 'bandLateralRaise' | 'pullApart'
   | 'sitToStand' | 'hipAbduction' | 'bandHipAbduction' | 'legExtension' | 'kneeLift' | 'calfRaise' | 'supportedCalfRaise'
   | 'crunch' | 'crossCrunch' | 'rotation' | 'sideBend' | 'bridge' | 'birdDog'
-  | 'boxing' | 'jack' | 'march' | 'toeTap' | 'overheadReach' | 'taiChi'
+  | 'boxing' | 'jack' | 'march' | 'toeTap' | 'overheadReach'
   | 'cloudHands' | 'holdingBall' | 'pushingWaves' | 'partingMane' | 'raisingEnergy'
   | 'unknown';
 
 function identifyMovement(name: string): Movement {
   const n = name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-  // Do not substitute a seated pose for an explicitly different position.
-  if (/\b(standing|standing up|upright rows?|neck rotations?|neck twists?)\b/.test(n)
-    && !/\b(sit to stand|sit to stands|supported calf raise|supported calf raises)\b/.test(n)) return 'unknown';
-  if (/\b(seated|sitting|chair)\b/.test(n) && /\b(bridge|bridges|bird dog|bird dogs)\b/.test(n)) return 'unknown';
-  if (/\b(floor|lying|supine|prone)\b/.test(n) && !/\b(bridge|bridges|bird dog|bird dogs)\b/.test(n)) return 'unknown';
-  if (/\b(bird dog|bird dogs)\b/.test(n)) return 'birdDog';
-  if (/\b(bridge|bridges)\b/.test(n)) return 'bridge';
-  if (/\b(tai chi|taichi)\b/.test(n)) {
-    if (/\bcloud hands\b/.test(n)) return 'cloudHands';
-    if (/\bholding (a )?ball\b/.test(n)) return 'holdingBall';
-    if (/\bpushing waves\b/.test(n)) return 'pushingWaves';
-    if (/\bparting\b/.test(n) && /\bmane\b/.test(n)) return 'partingMane';
-    if (/\braising energy\b/.test(n)) return 'raisingEnergy';
-    return 'taiChi';
-  }
-  if (/\b(pull apart|pull aparts|pullapart|pullaparts)\b/.test(n)) return 'pullApart';
-  if (/\b(chest press|chest presses)\b/.test(n)) return 'chestPress';
-  if (/\b(lateral raise|lateral raises|side raise|side raises)\b/.test(n)) return /\bband\b/.test(n) ? 'bandLateralRaise' : 'lateralRaise';
-  if (/\b(curl|curls)\b/.test(n)) return 'curl';
-  if (/\b(row|rows|rowing)\b/.test(n)) return 'row';
-  if (/\b(sit to stand|sit to stands|sit stand|chair stand|chair stands)\b/.test(n)) return 'sitToStand';
-  if (/\b(hip abduction|hip abductions|hip abductor|hip abductors)\b/.test(n)) return /\bband\b/.test(n) ? 'bandHipAbduction' : 'hipAbduction';
-  if (/\b(leg extension|leg extensions|knee extension|knee extensions)\b/.test(n)) return 'legExtension';
-  if (/\b(knee lift|knee lifts|high knees)\b/.test(n)) return 'kneeLift';
-  if (/\b(calf raise|calf raises|heel raise|heel raises)\b/.test(n)) return /\bsupported\b/.test(n) && !/\b(seated|sitting)\b/.test(n) ? 'supportedCalfRaise' : 'calfRaise';
-  if (/\b(crunch|crunches)\b/.test(n)) return /\bcross body\b/.test(n) ? 'crossCrunch' : 'crunch';
-  if (/\b(rotation|rotations|twist|twists)\b/.test(n)) return 'rotation';
-  if (/\b(side bend|side bends)\b/.test(n)) return 'sideBend';
-  if (/\b(boxing|box|punch|punches)\b/.test(n)) return 'boxing';
-  if (/\b(jack|jacks)\b/.test(n)) return 'jack';
-  if (/\b(march|marches|marching)\b/.test(n)) return 'march';
-  if (/\b(toe tap|toe taps)\b/.test(n)) return 'toeTap';
-  if (/\b(overhead reach|overhead reaches|reach overhead)\b/.test(n)) return 'overheadReach';
-  return 'unknown';
+  return Object.hasOwn(movementsByName, n) ? movementsByName[n] : 'unknown';
 }
+
+// Only match names whose position and equipment are represented by the drawing.
+const movementsByName: Record<string, Movement> = {
+  'seated band curls': 'curl',
+  'seated band chest press': 'chestPress',
+  'seated band rows': 'row',
+  'seated light lateral raises': 'lateralRaise',
+  'seated band lateral raises': 'bandLateralRaise',
+  'band pull aparts': 'pullApart',
+  'chair sit to stands': 'sitToStand',
+  'seated band hip abductions': 'bandHipAbduction',
+  'seated hip abductions': 'hipAbduction',
+  'seated leg extensions': 'legExtension',
+  'seated alternating knee lifts': 'kneeLift',
+  'supported calf raises': 'supportedCalfRaise',
+  'seated calf raises': 'calfRaise',
+  'seated crunches': 'crunch',
+  'seated cross body crunches': 'crossCrunch',
+  'seated torso rotations': 'rotation',
+  'seated side bends': 'sideBend',
+  'mat glute bridges': 'bridge',
+  'mat bird dogs': 'birdDog',
+  'seated boxing': 'boxing',
+  'seated low impact jumping jacks': 'jack',
+  'seated power marching': 'march',
+  'alternating toe taps': 'toeTap',
+  'alternating overhead reaches': 'overheadReach',
+  'chair tai chi cloud hands': 'cloudHands',
+  'chair tai chi holding ball': 'holdingBall',
+  'chair tai chi pushing waves': 'pushingWaves',
+  'chair tai chi parting horse s mane': 'partingMane',
+  'chair tai chi raising energy': 'raisingEnergy',
+};
 
 const descriptions: Record<Movement, string> = {
   curl: 'Seated curl: band under both feet, elbows near the sides, hands lifted toward the shoulders.',
@@ -66,19 +66,18 @@ const descriptions: Record<Movement, string> = {
   rotation: 'Seated rotation: torso turns gently to one side while the hips stay on the chair.',
   sideBend: 'Seated side bend: torso bends gently to one side, with both feet grounded.',
   bridge: 'Floor bridge: lying on a mat with knees bent and feet planted, hips lifted.',
-  birdDog: 'Bird dog: on hands and knees on a mat, one arm and the opposite leg extend.',
-  boxing: 'Seated boxing: one arm punches forward at shoulder height while the other hand stays near the chest.',
+  birdDog: 'Bird dog: on a mat, one hand and knee support the body while the opposite arm and leg extend.',
+  boxing: 'Seated boxing: one arm punches forward at chest height while the other hand stays near the chest.',
   jack: 'Seated jack: one foot steps out as the arms open, with hips supported on the chair.',
   march: 'Seated march: one foot lifts from the floor as the opposite arm swings forward.',
   toeTap: 'Seated toe tap: one leg reaches forward with the toes touching the floor.',
   overheadReach: 'Seated overhead reach: one arm reaches upward while both feet stay grounded.',
-  taiChi: 'Chair Tai Chi: sitting upright with relaxed, softly rounded arms in front of the body.',
   cloudHands: 'Chair Tai Chi cloud hands: relaxed hands sweep across the body, one above the other.',
   holdingBall: 'Chair Tai Chi holding ball: arms rounded as if holding a ball in front of the chest.',
   pushingWaves: 'Chair Tai Chi pushing waves: both hands press gently forward from the chest.',
   partingMane: 'Chair Tai Chi parting horse’s mane: one hand floats diagonally outward as the other lowers.',
   raisingEnergy: 'Chair Tai Chi raising energy: both hands float forward and upward to a comfortable height.',
-  unknown: 'Seated starting position: sit upright with both feet on the floor. Follow the written exercise instructions.',
+  unknown: 'No illustration available for this exercise. Follow the written exercise instructions.',
 };
 
 function Chair({ side = false }: { side?: boolean }) {
@@ -113,8 +112,8 @@ function FrontScene({ movement }: { movement: Movement }) {
 
   switch (movement) {
     case 'curl':
-      arms = 'M160 79 L135 92 L132 119 L140 94 M160 79 L185 92 L188 119 L180 94';
-      band = <path d="M140 94 L130 185 Q160 194 190 185 L180 94" />;
+      arms = 'M160 79 L135 92 L126 119 L145 90 M160 79 L185 92 L194 119 L175 90';
+      band = <path d="M145 90 L130 185 Q160 194 190 185 L175 90" />;
       break;
     case 'lateralRaise':
     case 'bandLateralRaise':
@@ -156,9 +155,8 @@ function FrontScene({ movement }: { movement: Movement }) {
       legs = 'M160 125 L133 145 L133 185 M122 185h18 M160 125 L200 146 L220 184 M212 185h18';
       break;
     case 'overheadReach':
-      arms = 'M160 79 L138 92 L132 118 M160 79 L184 63 L190 27';
+      arms = 'M160 79 L138 92 L145 72 M160 79 L184 63 L190 27';
       break;
-    case 'taiChi':
     case 'holdingBall':
       arms = 'M160 79 Q130 82 125 105 Q140 114 155 108 M160 79 Q188 80 195 99 Q184 108 171 108';
       break;
@@ -172,8 +170,8 @@ function FrontScene({ movement }: { movement: Movement }) {
 
   return <>
     <Chair />
-    {band && <g className="exercise-illustration__band">{band}</g>}
     <Body><path d={torso} /><path d={legs} /><path d={arms} /></Body>
+    {band && <g className="exercise-illustration__band">{band}</g>}
     <Head x={headX} y={headY} />
   </>;
 }
@@ -183,7 +181,7 @@ function SideScene({ movement }: { movement: Movement }) {
     return <>
       <Chair side />
       <Body>
-        <path d="M68 57 L68 115 M68 70 L85 81 L105 80 M68 115 L63 154 L64 179 L77 185 M68 115 L79 154 L80 179 L93 185" />
+        <path d="M68 57 L68 115 M68 70 L85 81 L105 80 M68 75 L87 87 L105 84 M68 115 L63 154 L64 179 L77 185 M68 115 L79 154 L80 179 L93 185" />
       </Body>
       <Head x={68} y={43} />
     </>;
@@ -197,18 +195,20 @@ function SideScene({ movement }: { movement: Movement }) {
   switch (movement) {
     case 'chestPress':
       arms = 'M149 79 L174 83 L217 83';
-      band = <path d="M217 83 Q155 64 135 81 Q130 100 151 105 L215 92" />;
+      band = <path d="M217 83 Q180 90 140 92 Q133 97 140 102 Q175 105 215 92" />;
       break;
     case 'row':
-      legs = 'M145 124 L202 141 L241 165 L253 165';
+      legs = 'M145 124 L199 136 L245 158 L257 158 M145 124 L202 144 L241 167 L253 167';
       arms = 'M149 79 L138 103 L166 109';
-      band = <path d="M166 109 L249 165 L245 170 L165 117" />;
+      band = <path d="M166 109 L253 158 L253 167 L165 117" />;
       break;
     case 'legExtension':
       legs = 'M145 124 L205 130 L205 185 L220 185 M145 124 L204 129 L250 117 L261 117';
+      arms = 'M149 79 L160 105 L176 135';
       break;
     case 'kneeLift':
       legs = 'M145 124 L205 130 L205 185 L220 185 M145 124 L201 108 L213 146 L225 146';
+      arms = 'M149 79 L160 105 L176 135';
       break;
     case 'march':
       legs = 'M145 124 L205 130 L205 185 L220 185 M145 124 L196 112 L208 150 L220 150';
@@ -216,6 +216,7 @@ function SideScene({ movement }: { movement: Movement }) {
       break;
     case 'toeTap':
       legs = 'M145 124 L205 130 L205 185 L220 185 M145 124 L203 130 L246 180 L257 185';
+      arms = 'M149 79 L160 105 L176 135';
       break;
     case 'crunch':
       head = { x: 172, y: 66 };
@@ -251,13 +252,13 @@ function FloorScene({ movement }: { movement: 'bridge' | 'birdDog' }) {
     <path d="M38 190 H282" className="exercise-illustration__mat" />
     {movement === 'bridge' ? <>
       <Body>
-        <path d="M88 173 L153 145 L203 123 L228 181 L243 181" />
-        <path d="M108 165 L126 180 L152 180" />
+        <path d="M88 173 L151 145 L197 143 L223 181 L239 181" />
+        <path d="M104 165 L124 181 L151 181" />
       </Body>
       <Head x={75} y={174} />
     </> : <>
       <Body>
-        <path d="M126 104 L181 105 M126 104 L116 147 L108 181 M181 105 L184 146 L205 181" />
+        <path d="M126 104 L181 105 M126 104 L116 147 L108 181 M181 105 L184 181 L210 181" />
         <path d="M126 104 L95 104 L63 115 M181 105 L215 94 L253 94" />
       </Body>
       <Head x={112} y={96} />
@@ -275,14 +276,14 @@ export default function ExerciseIllustration({ name }: { name: string }) {
   const description = descriptions[movement];
   return (
     <figure className="exercise-illustration">
-      <svg viewBox="0 0 320 210" role="img" aria-label={description}>
+      {movement !== 'unknown' && <svg viewBox="0 0 320 210" aria-hidden="true" focusable="false">
         <path d="M35 190 H285" className="exercise-illustration__ground" />
         {movement === 'bridge' || movement === 'birdDog'
           ? <FloorScene movement={movement} />
           : sideMovements.includes(movement)
             ? <SideScene movement={movement} />
             : <FrontScene movement={movement} />}
-      </svg>
+      </svg>}
       <figcaption>{description}</figcaption>
     </figure>
   );

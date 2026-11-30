@@ -8,16 +8,10 @@ required. The proposed stack is appropriate for Cloudflare Pages and localhost;
 Tailwind is retained as a build dependency, while bespoke CSS supplies the
 visual system. Web Speech is optional and instructions remain visible.
 
-Research access was denied in this execution environment. The following
-primary references are provided for review, **not represented as verified
-research**:
-
-- [CDC: measuring physical activity intensity](https://www.cdc.gov/physical-activity-basics/measuring/index.html)
-- [American Heart Association: physical activity and blood pressure](https://www.heart.org/en/health-topics/high-blood-pressure/changes-you-can-make-to-manage-high-blood-pressure/physical-activity-and-blood-pressure)
-- [MDN: offline and background operation](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Offline_and_background_operation)
-- [MDN: reasons for timer delays](https://developer.mozilla.org/en-US/docs/Web/API/Window/setTimeout#reasons_for_delays_longer_than_specified)
-- [MDN: Web Speech API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API)
-- [W3C: WCAG 2.2](https://www.w3.org/TR/WCAG22/)
+Selected authoritative sources were read; others were unavailable or did not
+cover the required safety detail. See [research notes](research.md) for cited
+claims, access limitations and unresolved gaps. The research is not a clinical
+or exercise-professional review.
 
 The app must not presume clearance or blood pressure control. A clinician
 should be consulted before starting. The talk test, natural breathing and
@@ -43,7 +37,8 @@ interval selection, and gives pause, stop and mute controls throughout.
   time, progress and accessible pause/stop/mute. Each interval is a part of
   one fixed timeline; the user cannot choose exercises or work/rest values.
 - **History and progress**: local session records and calendar, optional
-  measurements, JSON backup/restore and CSV export.
+  measurements, a guided final report, vibration-platform safety details,
+  JSON backup/restore and CSV export.
 
 An exercise has an identifier, equipment, position, steps, breathing, common
 mistakes, safety, category, resistance guidance and coaching. A dated session
@@ -52,6 +47,10 @@ date, actual timestamps, status, completed active time and interval progress.
 The current state is separately persisted so recovery after a refresh is
 explicit. Optional measurement entries include their date and value. Data is
 local to the browser profile and can be evicted; backups are essential.
+Guided timed assessments use existing intervals, not extra exercise. Device
+details and attestations are unverified user reports; they never enable
+platform prescription. Version 2 backups include this configuration, while
+version 1 imports preserve any existing configuration.
 
 ### State transitions
 
@@ -77,6 +76,8 @@ only exhausting the confirmed timeline yields complete.
   seek appropriate medical evaluation.
 - Given optional measurements are absent, then the workout is still available
   and no fabricated estimates or assessment results appear.
+- Given self-reported platform details, then the platform remains unavailable
+  because the app cannot independently verify the device's limits or clearance.
 - Given first load online followed by network loss, then the cached application
   and local data remain available where supported.
 

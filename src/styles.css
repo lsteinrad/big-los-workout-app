@@ -57,10 +57,15 @@ p { line-height: 1.6; }
 .day.upcoming { color: #b7c0b3; }
 .day.recovery { border-bottom: 3px solid #8fc9ba; }
 label { display: block; font-weight: 700; margin: 16px 0 6px; }
-input, select { width: 100%; background: #111611; color: white; border: 1px solid #64705e; border-radius: 8px; padding: 12px; }
+input, select, textarea { width: 100%; background: #111611; color: white; border: 1px solid #64705e; border-radius: 8px; padding: 12px; }
+input[type="checkbox"] { width: auto; margin: 0 8px 0 0; }
+summary { cursor: pointer; font-weight: 800; font-size: 1.2rem; }
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: 10px; border-bottom: 1px solid #3b4538; text-align: left; }
 .table-wrap { overflow-x: auto; }
+.assessment-entry { padding: 4px 0 20px; border-bottom: 1px solid #3b4538; }
+.assessment-entry button { margin-top: 12px; }
+.assessment-comparison { padding: 12px 0; border-bottom: 1px solid #3b4538; }
 @media (max-width: 720px) {
   .app-shell { padding: 20px 16px 60px; }
   .topbar { align-items: flex-start; flex-direction: column; }

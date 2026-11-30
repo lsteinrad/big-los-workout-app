@@ -11,7 +11,8 @@ Consult a clinician before beginning, particularly with a history of high blood
 pressure. This app does not establish medical clearance. Exercise moderately
 enough to speak in complete sentences, breathe naturally, and never rush or
 hold your breath. Stop for chest pain, dizziness, faintness, or unusual
-shortness of breath and seek appropriate medical evaluation. Use a stable,
+shortness of breath and seek appropriate medical evaluation. If you suspect a
+heart attack, call local emergency services immediately (911 in the US). Use a stable,
 weight-rated chair without wheels, inspect bands, and move slowly between
 positions. The vibration platform is not prescribed: no device-specific
 limits or medical clearance have been verified.
@@ -49,10 +50,24 @@ stopped and recorded incomplete rather than moved to the following day.
 
 Optional measurements can be recorded in Progress and never block exercise.
 Use the same form, timing and resistance for any comparison; do not exert
-maximally. Export a JSON backup regularly. Browser storage is local to the
+maximally. On baseline and reassessment days the relevant existing workout
+interval is identified, and an optional count can be saved after completion.
+The January 1 report guides you through your recorded comparisons and optional
+observations without adding exercise time.
+
+Progress also contains an optional vibration-platform configuration for the
+device's manual, model, capacity and user-reported safety attestations. These
+details do not verify the device or enable its use; the platform remains
+unavailable. The configuration, including weight and clearance attestation,
+is local and is included in unencrypted JSON backups. You can delete it in
+Progress.
+
+Export a JSON backup regularly. Browser storage is local to the
 browser profile and may be cleared or evicted. JSON backups are unencrypted;
 store them privately. Restore merges records by their IDs and replaces the
-current interrupted snapshot. CSV exports the session history.
+current interrupted snapshot and, for version 2 backups, the platform
+configuration. Version 1 backups leave any existing platform configuration
+unchanged. CSV exports the session history.
 
 ## Design and verification
 

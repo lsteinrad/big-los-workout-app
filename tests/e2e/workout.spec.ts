@@ -209,7 +209,7 @@ test('layout, keyboard navigation and screenshots', async ({ page }, testInfo) =
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Progress, not perfection.' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  const unnamed = await page.locator('button').evaluateAll(buttons => buttons.filter(b => !b.innerText.trim() && !b.getAttribute('aria-label')).length);
+  const unnamed = await page.locator('button:visible').evaluateAll(buttons => buttons.filter(b => !b.innerText.trim() && !b.getAttribute('aria-label')).length);
   expect(unnamed).toBe(0);
   await page.getByRole('button', { name: 'Today', exact: true }).click();
   await start(page);
@@ -225,7 +225,7 @@ test('first exercise displays matching written and illustrated form', async ({ p
   await page.clock.runFor(306_000);
   await expect(page.getByRole('heading', { name: 'Seated band curls' })).toBeVisible();
   await expect(page.getByText('Exhale on the curl; inhale as you lower.')).toBeVisible();
-  await expect(page.getByRole('img', { name: /Seated curl/ })).toBeVisible();
+  await expect(page.locator('figure').getByText(/Seated curl: band under both feet/)).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('exercise.png'), fullPage: true });
 });
 

@@ -78,12 +78,52 @@ interval index, status and timestamps.
 Backups are versioned JSON-compatible objects validated before any writes.
 `restoreBackup(input, "merge")` (default) retains unrelated records but overwrites
 colliding ids **and the current snapshot**, including clearing it when backup
-snapshot is null. `"replace"` clears all three stores atomically before importing.
+snapshot is null. `"replace"` replaces workout records and snapshot atomically.
 A running/preparation imported snapshot becomes interrupted. Duplicate ids,
 unsupported versions, malformed metrics and inconsistent progress are rejected.
 `validateBackup` is available for preview/validation without touching storage.
 Export uses one consistent readonly transaction. Backups are unencrypted; save
 them somewhere the user controls.
+
+## User-reported vibration platform configuration
+
+The optional `PlatformSafetyConfiguration` records the manufacturer, model, actual
+user weight, device rated capacity and their shared `weightUnit` (`"kg"` or `"lb"`),
+an identifiable `manualSource`, free-text `manufacturerLimits` copied from that
+manual (including units, or noting when unspecified), and boolean `manualReviewed`
+and `clinicianClearance` attestations. Positive finite weights and nonblank text
+are required. These are user reports, not independently verified facts. No limits
+are inferred or prescribed, and the platform remains unavailable regardless of
+the values or attestations. Revisit the information when the user or device changes.
+
+Use `savePlatformSafetyConfiguration(configuration)`,
+`loadPlatformSafetyConfiguration()` (returns a configuration or null), and
+`clearPlatformSafetyConfiguration()`. They do not alter workout records or the
+current workout snapshot. The configuration is local IndexedDB data; do not send
+it to a server. Version 2 backups include it and are unencrypted, including the
+weight and attestations. A v2 restore replaces or clears the configuration even in
+merge mode. Version 1 backups have no configuration; importing them in either mode
+leaves the existing configuration untouched. `validateBackup` normalizes v1 to v2
+with a null configuration for preview; restore the original v1 input to preserve
+the distinction. The restore transaction includes all affected data.
+
+For app integration, import the named component and type:
+
+```tsx
+import { PlatformSafetyConfiguration } from "./components/PlatformSafetyConfiguration";
+// After opening storage and awaiting loadPlatformSafetyConfiguration():
+<PlatformSafetyConfiguration
+  initialConfiguration={configuration}
+  onSave={(value) => storage.savePlatformSafetyConfiguration(value)}
+/>
+```
+
+The component accepts `initialConfiguration: PlatformSafetyConfiguration | null`
+and `onSave: (configuration: PlatformSafetyConfiguration) => Promise<void>`.
+Mount it after loading; initial values are read only at mount (remount to reload).
+The host must keep the callback local, handle load errors, and never enable the
+platform based on these fields. The form clears both weight inputs when changing
+units rather than converting or silently relabeling them.
 
 Every asynchronous storage failure rejects with `WorkoutStorageError` containing
 `operation` and original `cause`: unavailable/blocked IndexedDB, quota, closed

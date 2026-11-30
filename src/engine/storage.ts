@@ -13,13 +13,50 @@ export interface MetricRecord {
   sessionId?: string;
 }
 
+/** All information is user-reported, not independently verified. */
+export interface PlatformSafetyConfiguration {
+  manufacturer: string;
+  model: string;
+  userWeight: number;
+  ratedCapacity: number;
+  weightUnit: "kg" | "lb";
+  manualSource: string;
+  manufacturerLimits: string;
+  manualReviewed: boolean;
+  clinicianClearance: boolean;
+}
+
 export interface WorkoutBackup {
   format: "workout-backup";
-  version: 1;
+  version: 2;
   exportedAt: number;
   sessions: SessionRecord[];
   snapshot: WorkoutSnapshot | null;
   metrics: MetricRecord[];
+  platformSafetyConfiguration: PlatformSafetyConfiguration | null;
+}
+
+export function validatePlatformSafetyConfiguration(value: unknown): PlatformSafetyConfiguration {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new TypeError("Invalid platform configuration");
+  }
+  const item = value as PlatformSafetyConfiguration;
+  const text = (value: unknown, max: number): value is string =>
+    typeof value === "string" && value.trim().length > 0 && value.length <= max;
+  if (!text(item.manufacturer, 200) || !text(item.model, 200) ||
+      !text(item.manualSource, 1000) || !text(item.manufacturerLimits, 4000) ||
+      typeof item.userWeight !== "number" || !Number.isFinite(item.userWeight) || item.userWeight <= 0 ||
+      typeof item.ratedCapacity !== "number" || !Number.isFinite(item.ratedCapacity) || item.ratedCapacity <= 0 ||
+      (item.weightUnit !== "kg" && item.weightUnit !== "lb") ||
+      typeof item.manualReviewed !== "boolean" || typeof item.clinicianClearance !== "boolean") {
+    throw new TypeError("Invalid platform configuration fields");
+  }
+  return {
+    manufacturer: item.manufacturer.trim(), model: item.model.trim(),
+    userWeight: item.userWeight, ratedCapacity: item.ratedCapacity, weightUnit: item.weightUnit,
+    manualSource: item.manualSource.trim(), manufacturerLimits: item.manufacturerLimits.trim(),
+    manualReviewed: item.manualReviewed, clinicianClearance: item.clinicianClearance,
+  };
 }
 
 export class WorkoutStorageError extends Error {
@@ -56,7 +93,8 @@ function validateMetric(value: unknown): MetricRecord {
 export function validateBackup(input: unknown): WorkoutBackup {
   const value = typeof input === "string" ? JSON.parse(input) : input;
   if (!value || typeof value !== "object" || value.format !== "workout-backup" ||
-      value.version !== 1 || !Number.isSafeInteger(value.exportedAt) || value.exportedAt < 0 ||
+      (value.version !== 1 && value.version !== 2) ||
+      !Number.isSafeInteger(value.exportedAt) || value.exportedAt < 0 ||
       !Array.isArray(value.sessions) || !Array.isArray(value.metrics)) {
     throw new TypeError("Invalid or unsupported workout backup");
   }
@@ -68,9 +106,11 @@ export function validateBackup(input: unknown): WorkoutBackup {
     }
   }
   return {
-    format: "workout-backup", version: 1, exportedAt: value.exportedAt,
+    format: "workout-backup", version: 2, exportedAt: value.exportedAt,
     sessions, metrics,
     snapshot: value.snapshot === null ? null : validateSnapshot(value.snapshot),
+    platformSafetyConfiguration: value.version === 1 || value.platformSafetyConfiguration === null
+      ? null : validatePlatformSafetyConfiguration(value.platformSafetyConfiguration),
   };
 }
 
@@ -91,6 +131,9 @@ export interface WorkoutStorage {
   saveMetric(metric: MetricRecord): Promise<void>;
   listMetrics(): Promise<MetricRecord[]>;
   deleteMetric(id: string): Promise<void>;
+  savePlatformSafetyConfiguration(configuration: PlatformSafetyConfiguration): Promise<void>;
+  loadPlatformSafetyConfiguration(): Promise<PlatformSafetyConfiguration | null>;
+  clearPlatformSafetyConfiguration(): Promise<void>;
   exportBackup(now: number): Promise<WorkoutBackup>;
   /** Merge overwrites colliding ids and the current snapshot; replace clears all stores. */
   restoreBackup(backup: unknown, mode?: "merge" | "replace"): Promise<void>;
@@ -214,31 +257,56 @@ export async function openWorkoutStorage(options: {
     listMetrics: () => read("listMetrics", "metrics", null,
       (value) => (value as unknown[]).map(validateMetric)),
     deleteMetric: (id) => remove("deleteMetric", "metrics", id),
+    savePlatformSafetyConfiguration: (configuration) => put(
+      "savePlatformSafetyConfiguration", "snapshot",
+      () => validatePlatformSafetyConfiguration(configuration), "platformSafetyConfiguration",
+    ),
+    loadPlatformSafetyConfiguration: () => read(
+      "loadPlatformSafetyConfiguration", "snapshot", "platformSafetyConfiguration",
+      (value) => value === undefined ? null : validatePlatformSafetyConfiguration(value),
+    ),
+    clearPlatformSafetyConfiguration: () => remove(
+      "clearPlatformSafetyConfiguration", "snapshot", "platformSafetyConfiguration",
+    ),
     exportBackup: (now) => execute("exportBackup", async () => {
       if (!Number.isSafeInteger(now) || now < 0) throw new TypeError("Invalid export timestamp");
       const backup: WorkoutBackup = {
-        format: "workout-backup", version: 1, exportedAt: now,
-        sessions: [], snapshot: null, metrics: [],
+        format: "workout-backup", version: 2, exportedAt: now,
+        sessions: [], snapshot: null, metrics: [], platformSafetyConfiguration: null,
       };
       await transaction<void>(STORES, "readonly", (store) => {
         const sessions = store("sessions").getAll();
         const snapshot = store("snapshot").get("current");
         const metrics = store("metrics").getAll();
+        const platform = store("snapshot").get("platformSafetyConfiguration");
         sessions.onsuccess = () => { backup.sessions = sessions.result; };
         snapshot.onsuccess = () => { backup.snapshot = snapshot.result ?? null; };
         metrics.onsuccess = () => { backup.metrics = metrics.result; };
+        platform.onsuccess = () => { backup.platformSafetyConfiguration = platform.result ?? null; };
       });
       return validateBackup(backup);
     }),
     restoreBackup: (input, mode = "merge") => execute("restoreBackup", () => {
-      const backup = validateBackup(input);
+      const parsed = typeof input === "string" ? JSON.parse(input) : input;
+      const backup = validateBackup(parsed);
       if (mode !== "merge" && mode !== "replace") throw new TypeError("Invalid restore mode");
       return transaction<void>(STORES, "readwrite", (store) => {
-        if (mode === "replace") for (const name of STORES) store(name).clear();
+        if (mode === "replace") {
+          store("sessions").clear();
+          store("metrics").clear();
+          store("snapshot").delete("current");
+        }
         for (const record of backup.sessions) store("sessions").put(record);
         for (const metric of backup.metrics) store("metrics").put(metric);
         if (backup.snapshot) store("snapshot").put(restoreSnapshot(backup.snapshot), "current");
         else store("snapshot").delete("current");
+        if ((parsed as { version: number }).version === 2) {
+          if (backup.platformSafetyConfiguration) {
+            store("snapshot").put(backup.platformSafetyConfiguration, "platformSafetyConfiguration");
+          } else {
+            store("snapshot").delete("platformSafetyConfiguration");
+          }
+        }
       });
     }),
     close: () => db.close(),
