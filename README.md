@@ -1,2 +1,63 @@
-# big-los-workout-app
-Big Lo's local-first workout app
+# Big Lo's Workout
+
+**No decisions. Just show up.** A local-first, 30-minute chair-based workout
+program scheduled from December 1, 2026 through January 1, 2027. The first
+30 days are the challenge, followed by recovery and a final assessment day.
+Dates use the device's local calendar; missed sessions are not moved or stacked.
+
+## Safety first
+
+Consult a clinician before beginning, particularly with a history of high blood
+pressure. This app does not establish medical clearance. Exercise moderately
+enough to speak in complete sentences, breathe naturally, and never rush or
+hold your breath. Stop for chest pain, dizziness, faintness, or unusual
+shortness of breath and seek appropriate medical evaluation. Use a stable,
+weight-rated chair without wheels, inspect bands, and move slowly between
+positions. The vibration platform is not prescribed: no device-specific
+limits or medical clearance have been verified.
+
+## Windows setup
+
+Install [Node.js](https://nodejs.org/) 24 LTS and double-click `launch.bat`.
+It installs dependencies if necessary, opens the browser and starts the local
+server. Keep the command window open; close it to stop the server. Or run
+`npm install` and `npm run dev`, then open `http://127.0.0.1:5173`.
+
+To check the production build: `npm test` and `npm run build`. To preview it:
+`npm run preview`. `npm run test:e2e` runs Playwright tests when browser
+dependencies are available.
+
+For Cloudflare Pages, connect this repository and use `npm run build` as the
+build command and `dist` as the output directory. No Cloudflare credentials
+or paid service are required by the app. A secure HTTPS origin is needed for
+service workers on a deployed site. Installability and offline behavior vary
+by browser. Open the deployed app online first and allow it to cache before
+going offline. On supported browsers, use the browser's install or add-to-home
+screen command.
+
+## Using the app
+
+Before December 1, a demonstration is available and does not create history.
+On a scheduled date, review the safety notice and equipment, then start the
+five-second preparation countdown. The fixed workout follows automatically.
+Pause, resume, stop and mute remain available on the workout screen. Closing,
+refreshing or backgrounding the page interrupts the session; resume explicitly
+when ready. Time the app cannot confirm is not credited. A stopped workout is
+incomplete. The app does not provide a second workout after completion.
+If the scheduled day passes while a workout is interrupted or active, it is
+stopped and recorded incomplete rather than moved to the following day.
+
+Optional measurements can be recorded in Progress and never block exercise.
+Use the same form, timing and resistance for any comparison; do not exert
+maximally. Export a JSON backup regularly. Browser storage is local to the
+browser profile and may be cleared or evicted. JSON backups are unencrypted;
+store them privately. Restore merges records by their IDs and replaces the
+current interrupted snapshot. CSV exports the session history.
+
+## Design and verification
+
+The program and exercise library live in `src/program`; the timestamp-based
+timer and IndexedDB storage live in `src/engine`. See
+[research notes](docs/research.md), [architecture](docs/architecture.md), and
+[validation and known risks](docs/validation.md). This is not medical advice,
+and optional speech is supplementary to the on-screen instructions.

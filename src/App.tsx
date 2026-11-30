@@ -1,0 +1,380 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import ExerciseIllustration from './components/ExerciseIllustration';
+import { Coach } from './coaching';
+import {
+  createWorkout, getProgress, interrupt, openWorkoutStorage, pause, resume, stop, tick, validateBackup,
+  type MetricRecord, type SessionRecord, type WorkoutSnapshot, type WorkoutStorage,
+} from './engine';
+import { exercises, getSessionForDate, programSchedule } from './program';
+
+type Screen = 'today' | 'workout' | 'history';
+const START = '2026-12-01';
+const END = '2027-01-01';
+const safety = 'Talk in complete sentences and breathe naturally. Never hold your breath or rush. Stop for chest pain, dizziness, faintness, or unusual shortness of breath and seek appropriate medical evaluation. Consult a clinician before starting; this app cannot establish medical clearance.';
+const localDate = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+const recordDate = (id: string) => id.split('|')[0];
+const formatTime = (ms: number) => {
+  const seconds = Math.ceil(Math.max(0, ms) / 1000);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+};
+const uid = () => globalThis.crypto.randomUUID();
+
+function download(name: string, content: string, type: string) {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function App() {
+  const [screen, setScreen] = useState<Screen>('today');
+  const [today, setToday] = useState(localDate());
+  const [db, setDb] = useState<WorkoutStorage | null>(null);
+  const [records, setRecords] = useState<SessionRecord[]>([]);
+  const [metrics, setMetrics] = useState<MetricRecord[]>([]);
+  const [snapshot, setSnapshot] = useState<WorkoutSnapshot | null>(null);
+  const stateRef = useRef<WorkoutSnapshot | null>(null);
+  const [demo, setDemo] = useState(false);
+  const demoRef = useRef(false);
+  const [review, setReview] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [audioUnavailable, setAudioUnavailable] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [saved, setSaved] = useState(false);
+  const [metricKind, setMetricKind] = useState('Body weight');
+  const [metricValue, setMetricValue] = useState('');
+  const [metricUnit, setMetricUnit] = useState('');
+  const [starting, setStarting] = useState(false);
+  const coach = useRef(new Coach(() => setAudioUnavailable(true)));
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const lastSave = useRef(0);
+  const lastCue = useRef('');
+  const fiveCue = useRef('');
+
+  const refresh = useCallback(async (storage: WorkoutStorage) => {
+    const [sessions, measurements] = await Promise.all([storage.listSessions(), storage.listMetrics()]);
+    setRecords(sessions);
+    setMetrics(measurements);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    let storage: WorkoutStorage | null = null;
+    void (async () => {
+      try {
+        storage = await openWorkoutStorage();
+        let [sessions, measurements, previous] = await Promise.all([
+          storage.listSessions(), storage.listMetrics(), storage.loadSnapshot(),
+        ]);
+        if (previous && !['complete', 'stopped'].includes(previous.status) && recordDate(previous.sessionId) < localDate()) {
+          previous = stop(previous, Date.now());
+          await storage.saveProgress(previous);
+          sessions = await storage.listSessions();
+          if (active) setNotice('The prior scheduled day has passed, so that interrupted workout was recorded incomplete rather than carried forward.');
+        }
+        if (!active) { storage.close(); return; }
+        setDb(storage);
+        setRecords(sessions);
+        setMetrics(measurements);
+        if (previous && !['complete', 'stopped'].includes(previous.status)) {
+          stateRef.current = previous;
+          setSnapshot(previous);
+          setScreen('workout');
+        }
+        if (navigator.storage?.persist) void navigator.storage.persist();
+      } catch (e) {
+        if (active) setError(`Local storage is unavailable: ${String(e)}. Workouts cannot be safely saved.`);
+      }
+    })();
+    return () => { active = false; storage?.close(); };
+  }, []);
+
+  const persist = useCallback((next: WorkoutSnapshot) => {
+    if (!db || demoRef.current) return;
+    setSaved(false);
+    queue.current = queue.current.catch(() => undefined).then(async () => {
+      await db.saveProgress(next);
+      if (next.status === 'complete' || next.status === 'stopped') {
+        await refresh(db);
+        setSaved(true);
+      }
+    }).catch((e: unknown) => {
+      setError(`Could not save workout: ${String(e)}. Do not rely on this record until storage is restored.`);
+    });
+  }, [db, refresh]);
+
+  const update = useCallback((next: WorkoutSnapshot, force = false) => {
+    stateRef.current = next;
+    setSnapshot(next);
+    const now = Date.now();
+    if (force || now - lastSave.current >= 1000 || ['complete', 'stopped', 'interrupted', 'paused'].includes(next.status)) {
+      lastSave.current = now;
+      persist(next);
+    }
+  }, [persist]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setToday(localDate());
+      const current = stateRef.current;
+      if (current && (current.status === 'preparation' || current.status === 'running')) {
+        if (!demoRef.current && recordDate(current.sessionId) < localDate()) {
+          coach.current.cancel();
+          setNotice('The scheduled day has passed. This workout was stopped and recorded incomplete rather than carried forward.');
+          update(stop(interrupt(current), Date.now()), true);
+        } else {
+          update(tick(current, Date.now()));
+        }
+      }
+    }, 250);
+    const onVisibility = () => {
+      if (document.hidden && stateRef.current) {
+        const next = interrupt(stateRef.current);
+        if (next.status === 'interrupted') { coach.current.cancel(); update(next, true); }
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', onVisibility); };
+  }, [update]);
+
+  const currentSession = snapshot ? getSessionForDate(recordDate(snapshot.sessionId)) : undefined;
+  const progress = snapshot ? getProgress(snapshot) : null;
+  const interval = currentSession && progress ? currentSession.timeline[progress.intervalIndex] : undefined;
+  const exercise = interval?.exerciseId ? exercises[interval.exerciseId] : undefined;
+  useEffect(() => {
+    if (!snapshot || !progress || !currentSession) return;
+    if (snapshot.status === 'complete') {
+      if (lastCue.current !== 'complete') { lastCue.current = 'complete'; coach.current.say('Workout complete. Take a moment to recover.'); }
+      return;
+    }
+    if (snapshot.status !== 'running' || !interval) return;
+    const key = `${snapshot.sessionId}:${progress.intervalIndex}`;
+    if (lastCue.current !== key) {
+      lastCue.current = key;
+      const next = currentSession.timeline[progress.intervalIndex + 1];
+      const prefix = interval.round ? `Round ${interval.round}. ` : '';
+      coach.current.say(`${prefix}${interval.kind}. ${interval.kind === 'rest' ? interval.guidance : exercise ? `${exercise.name}. ${exercise.positioning} ${exercise.instructions.join(' ')} ${exercise.breathing}` : `${interval.label ?? ''}. ${interval.guidance}`}${next && interval.kind === 'rest' ? ` Next: ${next.exerciseId ? exercises[next.exerciseId].name : next.label ?? next.kind}.` : ''}`);
+    }
+    if (progress.intervalRemainingMs <= 5000 && fiveCue.current !== key) {
+      fiveCue.current = key;
+      coach.current.beep();
+      coach.current.say('Five seconds remaining.');
+    }
+  }, [snapshot, progress?.intervalIndex, progress?.intervalRemainingMs, currentSession, interval, exercise]);
+
+  const completeDates = new Set(records.filter(r => r.status === 'complete').map(r => recordDate(r.id)));
+  const incompleteDates = new Set(records.filter(r => r.status === 'stopped').map(r => recordDate(r.id)));
+  const completedPrimary = programSchedule.slice(0, 30).filter(s => completeDates.has(s.date)).length;
+  const completedMinutes = records.filter(r => r.status === 'complete').reduce((n, r) => n + r.activeMs / 60000, 0);
+  let longest = 0;
+  let run = 0;
+  let currentStreak = 0;
+  for (const day of programSchedule) {
+    if (day.date > today) break;
+    if (completeDates.has(day.date)) { run++; longest = Math.max(longest, run); }
+    else if (day.date < today) run = 0;
+    if (day.date === today) currentStreak = run;
+  }
+  if (today > END) currentStreak = 0;
+  const prescribed = getSessionForDate(today);
+  const before = today < START;
+  const hasCompleted = completeDates.has(today) || Boolean(snapshot && !demo && snapshot.status === 'complete' && recordDate(snapshot.sessionId) === today);
+  const target = before ? getSessionForDate(START) : prescribed;
+  const allEquipment = target ? [...new Set(target.exerciseIds.flatMap(id => exercises[id].equipment))] : [];
+  const targetEquipment = allEquipment.filter(item => !item.endsWith(' (optional)') || !allEquipment.includes(item.replace(' (optional)', '')));
+  const assessmentHint: Record<string, string> = {
+    '2026-12-01': 'Optionally count controlled band curls during the first 30-second work interval.',
+    '2026-12-02': 'Optionally count controlled sit-to-stands during the first 30-second work interval.',
+    '2026-12-03': 'Optionally count seated marches during the first one-minute finisher interval.',
+    '2026-12-29': 'Optionally count controlled band curls in the first 30-second work interval using the same band and form as baseline.',
+    '2026-12-30': 'Optionally count controlled sit-to-stands in the first 30-second work interval and seated marches in the first one-minute finisher interval, using baseline form.',
+  };
+  const tomorrowDate = (() => { const d = new Date(); d.setDate(d.getDate() + 1); return localDate(d); })();
+  const tomorrow = getSessionForDate(tomorrowDate);
+
+  const begin = async () => {
+    if (!target || (!before && hasCompleted) || !db || starting) return;
+    setStarting(true);
+    coach.current.unlock();
+    try {
+      if (!before && (await db.listSessions()).some(r => recordDate(r.id) === today && r.status === 'complete')) {
+        await refresh(db);
+        setReview(false);
+        return;
+      }
+    const isDemo = before;
+    demoRef.current = isDemo;
+    setDemo(isDemo);
+    lastCue.current = '';
+    fiveCue.current = '';
+    coach.current.unlock();
+    coach.current.say('Get ready. Your workout starts in five seconds.');
+    const next = createWorkout(target.timeline.map((item, index) => ({ id: String(index), seconds: item.durationSeconds })), Date.now(), { sessionId: `${target.date}|${uid()}` });
+    update(next, true);
+    setReview(false);
+    setScreen('workout');
+    } catch (e) {
+      setError(`Could not check workout history: ${String(e)}. Workout was not started.`);
+    } finally { setStarting(false); }
+  };
+
+  const changeState = (action: 'pause' | 'resume' | 'stop') => {
+    const current = stateRef.current;
+    if (!current) return;
+    coach.current.cancel();
+    const next = action === 'pause' ? pause(current, Date.now()) : action === 'resume' ? resume(current, Date.now()) : stop(current, Date.now());
+    if (action === 'resume') { lastCue.current = ''; coach.current.unlock(); }
+    update(next, true);
+  };
+
+  const saveMetric = async () => {
+    if (!db || !metricValue.trim() || !Number.isFinite(Number(metricValue))) {
+      setError('Enter a valid numeric measurement.'); return;
+    }
+    try {
+      await db.saveMetric({ id: uid(), recordedAt: Date.now(), kind: metricKind, value: Number(metricValue), ...(metricUnit.trim() ? { unit: metricUnit.trim() } : {}) });
+      setMetricValue(''); setMetricUnit(''); setError(''); await refresh(db);
+    } catch (e) { setError(`Could not save measurement: ${String(e)}`); }
+  };
+  const exportJson = async () => {
+    if (!db) return;
+    try { await queue.current; download('big-los-backup.json', JSON.stringify(await db.exportBackup(Date.now()), null, 2), 'application/json'); }
+    catch (e) { setError(`Backup failed: ${String(e)}`); }
+  };
+  const restore = async (file: File | undefined) => {
+    if (!db || !file) return;
+    try {
+      await queue.current;
+      const backup = validateBackup(await file.text());
+      const all = [...backup.sessions, ...(backup.snapshot ? [backup.snapshot] : [])];
+      for (const item of all) {
+        const id = 'sessionId' in item ? item.sessionId : item.id;
+        const session = getSessionForDate(recordDate(id));
+        if (!session || item.intervals.length !== session.timeline.length ||
+          item.intervals.some((interval, index) => interval.id !== String(index) || interval.seconds !== session.timeline[index].durationSeconds)) {
+          throw new Error('Backup contains a session that does not match this program version.');
+        }
+      }
+      await db.restoreBackup(backup, 'merge');
+      await refresh(db);
+      const restored = await db.loadSnapshot();
+      stateRef.current = restored && !['complete', 'stopped'].includes(restored.status) ? restored : null;
+      setSnapshot(stateRef.current);
+      if (stateRef.current) setScreen('workout');
+      setError('');
+    } catch (e) { setError(`Restore failed; no data was imported: ${String(e)}`); }
+  };
+  const exportCsv = () => {
+    const rows = [['Scheduled date', 'Workout', 'Status', 'Started', 'Ended', 'Active minutes', 'Completed exercise intervals'], ...records.map(r => { const session = getSessionForDate(recordDate(r.id)); return [recordDate(r.id), session?.title ?? 'Unknown', r.status, r.startedAt === null ? '' : new Date(r.startedAt).toISOString(), new Date(r.endedAt).toISOString(), (r.activeMs / 60000).toFixed(2), String(session?.timeline.slice(0, r.intervalIndex).filter(i => i.kind === 'work' || i.kind === 'tai-chi').length ?? 0)]; })];
+    download('big-los-history.csv', rows.map(row => row.map(cell => `"${String(cell).replaceAll('"', '""')}"`).join(',')).join('\r\n'), 'text/csv');
+  };
+
+  return <main className="app-shell">
+    <header className="topbar">
+      <div className="brand"><span className="brand-mark">B</span><span>BIG LO'S<br /><small className="muted">NO DECISIONS. JUST SHOW UP.</small></span></div>
+      <nav className="nav" aria-label="Main navigation">
+        <button aria-current={screen === 'today' ? 'page' : undefined} disabled={screen === 'workout' && snapshot !== null && !['complete', 'stopped'].includes(snapshot.status)} onClick={() => setScreen('today')}>Today</button>
+        <button aria-current={screen === 'history' ? 'page' : undefined} disabled={screen === 'workout' && snapshot !== null && !['complete', 'stopped'].includes(snapshot.status)} onClick={() => setScreen('history')}>Progress</button>
+        {screen !== 'workout' && snapshot && !['complete', 'stopped'].includes(snapshot.status) && <button onClick={() => setScreen('workout')}>Return to workout</button>}
+      </nav>
+    </header>
+    {error && <p className="notice error" role="alert">{error}</p>}
+    {notice && <p className="notice" role="status">{notice}</p>}
+    {audioUnavailable && <p className="notice" role="status">Audio coaching or cues are unavailable. Follow the on-screen instructions and timer.</p>}
+    {screen === 'today' && <>
+      <section className="hero">
+        <div><div className="eyebrow">{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</div>
+          <h1>Show up.<br />We'll take it from here.</h1>
+          <p className="muted">One day. One plan. Thirty minutes for yourself.</p></div>
+        <div className="hero-art" aria-hidden="true"><span>30</span></div>
+      </section>
+      <div className="grid">
+        <div className="card"><span className="eyebrow">Current streak</span><br /><strong>{currentStreak} days</strong></div>
+        <div className="card"><span className="eyebrow">Challenge complete</span><br /><strong>{Math.round(completedPrimary / 30 * 100)}%</strong></div>
+        <div className="card"><span className="eyebrow">Completed minutes</span><br /><strong>{Math.round(completedMinutes)}</strong></div>
+      </div>
+      <section className="card workout-card">
+        <div className="eyebrow">{before ? 'Program begins December 1, 2026' : prescribed ? `Challenge ${today <= '2026-12-30' ? `day ${Number(today.slice(-2))} of 30` : 'recovery and assessment'}` : 'Program complete'}</div>
+        <h2>{before ? 'Your first day is almost here.' : prescribed?.title ?? 'Your scheduled program has ended.'}</h2>
+        {target && <><p className="muted">30 minutes · {target.code === 'E' ? 'Recovery' : 'Moderate intensity'} · {targetEquipment.join(', ')}</p>
+          {!before && today <= '2026-12-30' && <p className="muted">Training phase: {Number(today.slice(-2)) > 28 ? 'Reassessment' : `week ${Math.ceil(Number(today.slice(-2)) / 7)}`}</p>}
+          {before && <p>Explore a clearly labeled demonstration. It will not be saved to your history.</p>}
+          {hasCompleted && <p>Today's workout is complete. {tomorrow ? `Tomorrow: ${tomorrow.title}.` : 'Your program is complete.'}</p>}
+          {snapshot && !['complete', 'stopped'].includes(snapshot.status) ? <button className="button-primary" onClick={() => setScreen('workout')}>Return to workout</button> : !hasCompleted && <button className="button-primary" disabled={!db} onClick={() => setReview(true)}>{before ? 'Start demonstration' : "Start today's workout"}</button>}
+        </>}
+      </section>
+      <p className="notice">{safety}</p>
+      {review && <section className="card section" aria-labelledby="ready-title">
+        <h2 id="ready-title">Before you begin</h2>
+        <p>{safety}</p><p>Use a stable weight-rated chair without wheels, clear your space, and inspect bands for damage. Change positions slowly. The vibration platform is unavailable: manufacturer limits and clearance have not been verified.</p>
+        <p><strong>Equipment:</strong> {targetEquipment.join(', ')}. A five-second preparation follows; it is not part of your 30 minutes.</p>
+        {!before && assessmentHint[today] && <p>{assessmentHint[today]} Counting is optional; do not rush or exert maximally. Record the result in Progress afterward.</p>}
+        <div className="actions"><button className="button-primary" disabled={starting} onClick={() => void begin()}>Begin preparation</button><button className="button-secondary" onClick={() => setReview(false)}>Not now</button></div>
+      </section>}
+    </>}
+    {screen === 'workout' && snapshot && currentSession && progress && <>
+      <section className="section">
+        <div className="eyebrow">{demo ? 'Demonstration · not saved' : currentSession.title} · {snapshot.status}</div>
+        {snapshot.status === 'complete' || snapshot.status === 'stopped' ? <>
+          <h1>{snapshot.status === 'complete' ? 'You showed up.' : 'Workout stopped.'}</h1>
+          <p>{snapshot.status === 'complete' ? 'Your 30-minute session is complete.' : `${formatTime(snapshot.activeMs)} of activity recorded as incomplete.`}</p>
+          <p>{demo ? 'This demonstration does not affect history.' : saved ? 'Saved on this device.' : 'Saving on this device…'}</p>
+          {snapshot.status === 'complete' && !demo && <p>{tomorrow ? `Tomorrow: ${tomorrow.title}.` : 'Your scheduled program is complete.'}</p>}
+          <button className="button-primary" onClick={() => setScreen('today')}>Back to today</button>
+          {snapshot.status === 'complete' && !demo && <button className="button-secondary" onClick={() => setScreen('history')}>View progress and assessments</button>}
+        </> : <>
+          <div className="workout-layout">
+            <div>
+              <p className="eyebrow">{snapshot.status === 'preparation' || snapshot.resumePhase === 'preparation' ? 'Get ready' : `${interval?.kind ?? ''}${interval?.round ? ` · round ${interval.round} of 3` : ''}`}</p>
+              <h2>{snapshot.status === 'preparation' || snapshot.resumePhase === 'preparation' ? 'Preparation' : interval?.kind === 'rest' ? 'Recovery' : exercise?.name ?? interval?.label ?? 'Workout'}</h2>
+              <div className="timer" aria-label="Time remaining">{formatTime(snapshot.status === 'preparation' || snapshot.resumePhase === 'preparation' ? progress.preparationRemainingMs : progress.intervalRemainingMs)}</div>
+              <p className="muted">Total remaining {formatTime(progress.remainingMs)} · {Math.floor(progress.activeMs / 60000)} of 30 minutes</p>
+              <div className="progress-track" role="progressbar" aria-label="Workout progress" aria-valuemin={0} aria-valuemax={1800} aria-valuenow={Math.floor(progress.activeMs / 1000)}><div className="progress-fill" style={{ width: `${progress.activeMs / progress.totalMs * 100}%` }} /></div>
+              <div className="actions">
+                {snapshot.status === 'paused' || snapshot.status === 'interrupted' ? <button className="button-primary" onClick={() => changeState('resume')}>Resume</button> : <button className="button-secondary" onClick={() => changeState('pause')}>Pause</button>}
+                <button className="button-secondary button-danger" onClick={() => changeState('stop')}>Stop workout</button>
+                <button className="button-secondary" onClick={() => { const next = !muted; setMuted(next); coach.current.setMuted(next); }}>{muted ? 'Unmute' : 'Mute'}</button>
+              </div>
+              {snapshot.status === 'interrupted' && <p className="notice" role="status">Workout paused because the app was inactive or reopened. No unobserved time was counted. Resume when ready.</p>}
+              {snapshot.status === 'paused' && <p role="status">Paused. Your timer is not running.</p>}
+              <div className="instruction" aria-live="polite">
+                {snapshot.status === 'preparation' || snapshot.resumePhase === 'preparation' ? 'Settle into a stable position and get ready.' : <><p>{interval?.guidance}</p>{exercise && interval?.kind !== 'rest' && <><p><strong>Start:</strong> {exercise.positioning}</p><ol>{exercise.instructions.map(step => <li key={step}>{step}</li>)}</ol><p><strong>Breathing:</strong> {exercise.breathing}</p><p><strong>Form:</strong> Avoid {exercise.mistakes.join(' and ').toLowerCase()}.</p><p><strong>Resistance:</strong> {exercise.resistance}</p><p><strong>Safety:</strong> {exercise.safety}</p></>}</>}
+              </div>
+              <p className="muted">Next: {(() => { const next = currentSession.timeline[progress.intervalIndex + 1]; return !next ? 'Completion' : next.kind === 'rest' ? 'Recovery' : next.exerciseId ? exercises[next.exerciseId].name : next.label ?? next.kind; })()}</p>
+            </div>
+            <aside>{exercise && interval?.kind !== 'rest' && <ExerciseIllustration name={exercise.name} />}<p className="notice">{safety}</p></aside>
+          </div>
+        </>}
+      </section>
+    </>}
+    {screen === 'history' && <section className="section">
+      <div className="eyebrow">Your consistency</div><h1>Progress, not perfection.</h1>
+      <div className="grid"><div className="card"><span className="eyebrow">Completed / remaining</span><br /><strong>{completedPrimary} / {30 - completedPrimary}</strong></div><div className="card"><span className="eyebrow">Longest streak</span><br /><strong>{longest} days</strong></div><div className="card"><span className="eyebrow">Completed minutes</span><br /><strong>{Math.round(completedMinutes)}</strong></div></div>
+      <div className="section"><h2>Program calendar</h2><p className="muted">Green: complete · outlined: missed or incomplete · lime border: today · underline: recovery</p>
+        <div className="calendar">{programSchedule.map(day => <div key={day.date} className={`day ${completeDates.has(day.date) ? 'completed' : incompleteDates.has(day.date) ? 'incomplete' : day.date < today ? 'missed' : 'upcoming'} ${day.date === today ? 'current' : ''} ${day.code === 'E' ? 'recovery' : ''}`} title={`${day.date}: ${day.title}`}><strong>{day.date.slice(5)}</strong><br />{completeDates.has(day.date) ? 'Done' : incompleteDates.has(day.date) ? 'Incomplete' : day.date < today ? 'Missed' : day.date === today ? 'Today' : 'Upcoming'}</div>)}</div>
+      </div>
+      <div className="section"><h2>Weekly completion</h2><div className="grid">{[0, 1, 2, 3].map(week => { const days = programSchedule.slice(week * 7, week * 7 + 7); return <div className="card" key={week}><span className="eyebrow">Week {week + 1}</span><br /><strong>{days.filter(day => completeDates.has(day.date)).length} / 7</strong></div>; })}</div></div>
+      <div className="section"><h2>Session history</h2><div className="table-wrap"><table><thead><tr><th>Scheduled</th><th>Workout</th><th>Status</th><th>Started / ended</th><th>Active time</th><th>Exercise intervals</th></tr></thead><tbody>{records.slice().sort((a, b) => b.createdAt - a.createdAt).map(r => { const session = getSessionForDate(recordDate(r.id)); const completed = session?.timeline.slice(0, r.intervalIndex).filter(i => i.kind === 'work' || i.kind === 'tai-chi').length ?? 0; return <tr key={r.id}><td>{recordDate(r.id)}</td><td>{session?.title ?? 'Unknown'}</td><td>{r.status === 'complete' ? 'Complete' : 'Incomplete'}</td><td>{r.startedAt === null ? 'Not started' : new Date(r.startedAt).toLocaleString()}<br />{new Date(r.endedAt).toLocaleString()}</td><td>{formatTime(r.activeMs)}</td><td>{completed} / 15</td></tr>; })}</tbody></table></div>{records.length === 0 && <p className="muted">No sessions recorded yet.</p>}</div>
+      <div className="section card"><h2>Optional measurements</h2><p className="muted">Measurements never block a workout. Use the same timing, form and resistance for comparisons; do not exert maximally. Baseline: upper body Dec 1, lower body Dec 2, seated marching Dec 3. Reassess Dec 29 and 30.</p>
+        <label htmlFor="metric">Measurement</label><select id="metric" value={metricKind} onChange={e => setMetricKind(e.target.value)}>{['Body weight', 'Waist', 'Resting heart rate', '30-second chair sit-to-stands', '30-second band curls', '60-second seated marching', 'Energy'].map(x => <option key={x}>{x}</option>)}</select>
+        <label htmlFor="metric-value">Value</label><input id="metric-value" inputMode="decimal" value={metricValue} onChange={e => setMetricValue(e.target.value)} />
+        <label htmlFor="metric-unit">Unit or resistance notes (optional)</label><input id="metric-unit" value={metricUnit} onChange={e => setMetricUnit(e.target.value)} />
+        <div className="actions"><button className="button-secondary" onClick={() => void saveMetric()}>Save measurement</button></div>
+        {metrics.map(m => <p key={m.id}>{new Date(m.recordedAt).toLocaleDateString()}: {m.kind} — {m.value} {m.unit}</p>)}
+      </div>
+      <div className="section card"><h2>Baseline and reassessment</h2><p className="muted">Only entries recorded on the prescribed dates with matching units or resistance notes are compared. These are optional observations, not a medical assessment.</p>
+        {[{ kind: '30-second band curls', first: '2026-12-01', last: '2026-12-29' }, { kind: '30-second chair sit-to-stands', first: '2026-12-02', last: '2026-12-30' }, { kind: '60-second seated marching', first: '2026-12-03', last: '2026-12-30' }].map(item => {
+          const first = metrics.filter(m => m.kind === item.kind && localDate(new Date(m.recordedAt)) === item.first).at(-1);
+          const last = metrics.filter(m => m.kind === item.kind && localDate(new Date(m.recordedAt)) === item.last).at(-1);
+          return <p key={item.kind}><strong>{item.kind}:</strong> {first ? `${first.value} ${first.unit ?? ''}` : 'No baseline'} → {last ? `${last.value} ${last.unit ?? ''}` : 'No reassessment'}{first && last && (first.unit ?? '') !== (last.unit ?? '') ? ' (notes differ; not directly comparable)' : ''}</p>;
+        })}
+      </div>
+      <div className="section card"><h2>Your data stays here</h2><p>Browser data can be removed or evicted. Keep an unencrypted backup somewhere private.</p><div className="actions"><button className="button-secondary" onClick={() => void exportJson()}>Export JSON backup</button><button className="button-secondary" onClick={exportCsv}>Export CSV history</button></div><label htmlFor="restore">Restore JSON backup (merges records)</label><input id="restore" type="file" accept="application/json,.json" onChange={e => { void restore(e.target.files?.[0]); e.target.value = ''; }} /></div>
+    </section>}
+  </main>;
+}
+
+export default App;

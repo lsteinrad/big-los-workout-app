@@ -1,0 +1,148 @@
+import { exercises, type ExerciseId } from './exercises';
+
+export { exercises } from './exercises';
+export type { Exercise, ExerciseCategory, ExerciseId } from './exercises';
+
+export type SessionCode = 'A' | 'B' | 'C' | 'D' | 'E';
+export type Assessment = 'upper' | 'lower-cardio' | 'final';
+export type TimelineKind = 'warmup' | 'work' | 'rest' | 'tai-chi' | 'finisher' | 'mobility' | 'cooldown';
+
+export interface ScheduledSession {
+  date: string;
+  code: SessionCode;
+  title: string;
+  assessment?: Assessment;
+}
+
+export interface TimelineInterval {
+  kind: TimelineKind;
+  startSeconds: number;
+  durationSeconds: number;
+  guidance: string;
+  label?: string;
+  exerciseId?: ExerciseId;
+  round?: number;
+}
+
+export interface Session extends ScheduledSession {
+  durationSeconds: 1800;
+  exerciseIds: readonly ExerciseId[];
+  timeline: TimelineInterval[];
+}
+
+export const sessionExercises: Record<SessionCode, readonly ExerciseId[]> = {
+  A: ['band-curls', 'band-chest-press', 'band-rows', 'lateral-raises', 'band-pull-aparts'],
+  B: ['sit-to-stands', 'hip-abductions', 'leg-extensions', 'knee-lifts', 'calf-raises'],
+  C: ['cross-body-crunches', 'torso-rotations', 'side-bends', 'glute-bridges', 'bird-dogs'],
+  D: ['boxing', 'seated-jacks', 'power-marching', 'toe-taps', 'overhead-reaches'],
+  E: ['cloud-hands', 'holding-ball', 'pushing-waves', 'parting-mane', 'raising-energy'],
+};
+
+const titles: Record<SessionCode, string> = {
+  A: 'Seated upper body',
+  B: 'Lower body',
+  C: 'Core and mat',
+  D: 'Seated cardio',
+  E: 'Chair Tai Chi recovery',
+};
+
+const decemberCodes: readonly SessionCode[] = [
+  'A', 'B', 'D', 'C', 'A', 'D', 'E', 'B', 'A', 'D', 'C', 'B', 'D', 'E',
+  'A', 'B', 'D', 'C', 'A', 'D', 'E', 'B', 'A', 'D', 'E', 'C', 'D', 'E',
+  'A', 'B', 'E',
+];
+
+/** Dates are local calendar labels, not UTC timestamps. */
+export const programSchedule: readonly ScheduledSession[] = [
+  ...decemberCodes.map((code, index): ScheduledSession => {
+    const day = index + 1;
+    const assessment: Assessment | undefined = day === 29 ? 'upper' : day === 30 ? 'lower-cardio' : undefined;
+    return {
+      date: `2026-12-${String(day).padStart(2, '0')}`,
+      code,
+      title: assessment ? `${titles[code]} reassessment` : titles[code],
+      ...(assessment ? { assessment } : {}),
+    };
+  }),
+  { date: '2027-01-01', code: 'E', title: 'Final assessment and celebration', assessment: 'final' },
+];
+
+interface Minute {
+  label: string;
+  guidance: string;
+}
+
+const warmup: readonly Minute[] = [
+  { label: 'Relaxed breathing', guidance: 'Sit on a stable, nonslip chair with feet supported; breathe gently. Stop for pain, dizziness, or chest discomfort.' },
+  { label: 'Shoulder rolls and arm circles', guidance: 'Roll shoulders slowly, then make small comfortable arm circles. Keep your neck relaxed.' },
+  { label: 'Seated marching', guidance: 'Alternate lifting and lowering your feet gently, keeping your torso upright.' },
+  { label: 'Gentle torso rotations', guidance: 'With hips steady and feet planted, turn your torso gently from side to side without forcing the movement.' },
+  { label: 'Ankle movements and heel raises', guidance: 'Move ankles comfortably, alternating sides, then gently raise and lower both heels while seated.' },
+];
+const finisher: readonly Minute[] = [
+  { label: 'Seated marching', guidance: 'Sit tall and alternate lifting your feet at a comfortable pace.' },
+  { label: 'Alternating toe taps', guidance: 'Tap one toe forward and return it, then alternate sides while sitting tall.' },
+  { label: 'Seated boxing', guidance: 'Alternate gentle forward punches below shoulder height without locking elbows.' },
+  { label: 'Low-impact chair jumping jacks', guidance: 'Step one foot out while opening your arms comfortably, return to center, and alternate sides. Stay seated.' },
+  { label: 'Gentle seated marching', guidance: 'Slow the pace, alternate lifting your feet, and breathe comfortably.' },
+];
+const mobility: readonly Minute[] = [
+  { label: 'Ankle circles', guidance: 'Transition slowly within this time to lie on a mat only if you can get down and back up safely; otherwise remain seated. Circle each ankle gently, alternating sides.' },
+  { label: 'Knee rocks', guidance: 'On your back with knees bent, gently rock knees side to side; seated, make small comfortable knee movements instead.' },
+  { label: 'Alternating heel slides', guidance: 'Slide one heel away and back, then alternate sides. Move gently on the mat or while seated.' },
+  { label: 'Pelvic tilts', guidance: 'Gently tilt your pelvis and return to neutral, lying on the mat or sitting upright. Avoid forcing your back.' },
+  { label: 'Glute squeezes', guidance: 'Gently tighten and release your glutes on the mat or seated. Allow time to return safely to the chair; continue the transition into the next interval if needed, without rushing.' },
+];
+const cooldown: readonly Minute[] = [
+  { label: 'Seated hamstring stretch', guidance: 'Sit tall, extend one leg with heel down and gently hinge forward from the hips; alternate sides. Do not bounce.' },
+  { label: 'Seated chest stretch', guidance: 'Sit tall and gently open your chest with arms comfortably to the sides; avoid painful ranges.' },
+  { label: 'Shoulder stretch', guidance: 'Gently bring one arm across the chest and support it with the other arm; alternate sides without pulling forcefully.' },
+  { label: 'Seated calf stretch', guidance: 'Extend one leg with heel down and gently draw the toes toward you; alternate sides without bouncing.' },
+  { label: 'Relaxed breathing', guidance: 'Sit comfortably and breathe slowly and naturally, without holding your breath.' },
+];
+
+function transition(next: ExerciseId | undefined): string {
+  const nextName = next ? exercises[next].name : 'the finisher';
+  return `Recover and prepare for ${nextName}. Change equipment or position slowly; never rush. If the rest ends before you are safely positioned, continue the transition during work time and skip repetitions. Use the exercise's seated alternative if getting to or from the floor or standing is unsafe.`;
+}
+
+/** Return the session for an exact local YYYY-MM-DD label, or undefined outside the program. */
+export function getSessionForDate(date: string): Session | undefined {
+  const scheduled = programSchedule.find((item) => item.date === date);
+  if (!scheduled) return undefined;
+
+  const ids = sessionExercises[scheduled.code];
+  const timeline: TimelineInterval[] = [];
+  let elapsed = 0;
+  const add = (kind: TimelineKind, durationSeconds: number, guidance: string, exerciseId?: ExerciseId, round?: number, label?: string) => {
+    timeline.push({ kind, startSeconds: elapsed, durationSeconds, guidance, ...(exerciseId ? { exerciseId } : {}), ...(round ? { round } : {}), ...(label ? { label } : {}) });
+    elapsed += durationSeconds;
+  };
+  const addMinutes = (kind: TimelineKind, minutes: readonly Minute[]) => {
+    for (const minute of minutes) add(kind, 60, minute.guidance, undefined, undefined, minute.label);
+  };
+
+  addMinutes('warmup', warmup);
+  if (scheduled.code === 'E') {
+    for (let round = 1; round <= 3; round++) {
+      for (const id of ids) {
+        add('tai-chi', 60, `Move gently with ${exercises[id].name}. Transition slowly within this minute; rest whenever needed.`, id, round);
+      }
+    }
+    addMinutes('mobility', mobility);
+  } else {
+    const day = Number(date.slice(-2));
+    const workSeconds = scheduled.assessment ? 30 : day <= 7 ? 30 : day <= 14 ? 35 : day <= 21 ? 40 : 45;
+    for (let round = 1; round <= 3; round++) {
+      ids.forEach((id, index) => {
+        add('work', workSeconds, `Perform ${exercises[id].name} at a comfortable pace. Complete any safe transition first; use the stated alternative if needed.`, id, round);
+        const next = index < ids.length - 1 ? ids[index + 1] : round < 3 ? ids[0] : undefined;
+        add('rest', 60 - workSeconds, transition(next), id, round);
+      });
+    }
+    addMinutes('finisher', finisher);
+  }
+  addMinutes('cooldown', cooldown);
+
+  return { ...scheduled, durationSeconds: 1800, exerciseIds: ids, timeline };
+}

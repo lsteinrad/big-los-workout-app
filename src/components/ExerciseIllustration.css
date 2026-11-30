@@ -1,0 +1,66 @@
+.exercise-illustration {
+  margin: 0;
+  max-width: 24rem;
+  color: #c6d0c3;
+}
+
+.exercise-illustration svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #f2f8f6;
+  border-radius: 0.75rem;
+}
+
+.exercise-illustration figcaption {
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.exercise-illustration__body {
+  fill: none;
+  stroke: #173c49;
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.exercise-illustration__head {
+  fill: #f2c9a7;
+  stroke: #173c49;
+  stroke-width: 3;
+}
+
+.exercise-illustration__chair {
+  fill: none;
+  stroke: #526875;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.exercise-illustration__chair-fill {
+  fill: #d3e2e0;
+}
+
+.exercise-illustration__band {
+  fill: none;
+  stroke: #b13d25;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.exercise-illustration__ground {
+  fill: none;
+  stroke: #9ab2ab;
+  stroke-width: 2;
+}
+
+.exercise-illustration__mat {
+  fill: none;
+  stroke: #8db4a9;
+  stroke-width: 8;
+  stroke-linecap: round;
+}
