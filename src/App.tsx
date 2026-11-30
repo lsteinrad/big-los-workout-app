@@ -2,8 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import ExerciseIllustration from './components/ExerciseIllustration';
 import { AssessmentCapture, AssessmentReport } from './components/Assessment';
 import { PlatformSafetyConfiguration as PlatformConfigurationForm } from './components/PlatformSafetyConfiguration';
+import { equipmentForSession, WorkoutPreview } from './components/WorkoutPreview';
 import { compareAssessments, measurementsForDate } from './assessment';
 import { Coach } from './coaching';
+import { weekdayReminderCalendar } from './reminders';
 import {
   createWorkout, getProgress, interrupt, openWorkoutStorage, pause, resume, stop, tick, validateBackup,
   type MetricRecord, type PlatformSafetyConfiguration, type SessionRecord, type WorkoutSnapshot, type WorkoutStorage,
@@ -53,6 +55,8 @@ function App() {
   const [metricValue, setMetricValue] = useState('');
   const [metricUnit, setMetricUnit] = useState('');
   const [starting, setStarting] = useState(false);
+  const [todayPreview, setTodayPreview] = useState(false);
+  const [calendarPreviewDate, setCalendarPreviewDate] = useState<string | null>(null);
   const coach = useRef(new Coach(() => setAudioUnavailable(true)));
   const queue = useRef<Promise<void>>(Promise.resolve());
   const lastSave = useRef(0);
@@ -194,8 +198,8 @@ function App() {
   const before = today < START;
   const hasCompleted = completeDates.has(today) || Boolean(snapshot && !demo && snapshot.status === 'complete' && recordDate(snapshot.sessionId) === today);
   const target = before ? getSessionForDate(START) : prescribed;
-  const allEquipment = target ? [...new Set(target.exerciseIds.flatMap(id => exercises[id].equipment))] : [];
-  const targetEquipment = allEquipment.filter(item => !item.endsWith(' (optional)') || !allEquipment.includes(item.replace(' (optional)', '')));
+  const targetEquipment = target ? equipmentForSession(target) : [];
+  const calendarPreview = calendarPreviewDate ? getSessionForDate(calendarPreviewDate) : undefined;
   const tomorrowDate = (() => { const d = new Date(); d.setDate(d.getDate() + 1); return localDate(d); })();
   const tomorrow = getSessionForDate(tomorrowDate);
 
@@ -316,7 +320,18 @@ function App() {
           {before && <p>Explore a clearly labeled demonstration. It will not be saved to your history.</p>}
           {hasCompleted && <p>Today's workout is complete. {tomorrow ? `Tomorrow: ${tomorrow.title}.` : 'Your program is complete.'}</p>}
           {snapshot && !['complete', 'stopped'].includes(snapshot.status) ? <button className="button-primary" onClick={() => setScreen('workout')}>Return to workout</button> : !hasCompleted && <button className="button-primary" disabled={!db} onClick={() => setReview(true)}>{before ? 'Start demonstration' : "Start today's workout"}</button>}
+          <div className="actions"><button className="button-secondary" aria-expanded={todayPreview} aria-controls={todayPreview ? 'workout-preview' : undefined} onClick={() => setTodayPreview(value => !value)}>{before ? 'Preview December 1 workout' : "Preview today's workout"}</button></div>
         </>}
+      </section>
+      {todayPreview && target && <WorkoutPreview session={target} />}
+      <section className="card section" aria-labelledby="reminder-title">
+        <h2 id="reminder-title">Weekday workout reminders</h2>
+        <p>Get a 9:30 a.m. reminder for the 10 a.m. workout, Monday through Friday from December 1, 2026 through January 1, 2027, in your calendar's local time.</p>
+        <p className="muted">Download and open the calendar file on your phone, then add it and enable calendar notifications. This creates a separate recurring event; it does not change your existing calendar block. Check that your calendar retains its 30-minute alert. Browser apps cannot reliably schedule phone alerts while closed.</p>
+        <button className="button-secondary" onClick={() => {
+          try { download('big-los-weekday-reminders.ics', weekdayReminderCalendar(new Date()), 'text/calendar;charset=utf-8'); }
+          catch (e) { setError(`Could not download reminders: ${String(e)}`); }
+        }}>Download weekday calendar reminders</button>
       </section>
       <p className="notice">{safety}</p>
       {review && <section className="card section" aria-labelledby="ready-title">
@@ -368,8 +383,12 @@ function App() {
     {screen === 'history' && <section className="section">
       <div className="eyebrow">Your consistency</div><h1>Progress, not perfection.</h1>
       <div className="grid"><div className="card"><span className="eyebrow">Completed / remaining</span><br /><strong>{completedPrimary} / {30 - completedPrimary}</strong></div><div className="card"><span className="eyebrow">Longest streak</span><br /><strong>{longest} days</strong></div><div className="card"><span className="eyebrow">Completed minutes</span><br /><strong>{Math.round(completedMinutes)}</strong></div></div>
-      <div className="section"><h2>Program calendar</h2><p className="muted">Green: complete · outlined: missed or incomplete · lime border: today · underline: recovery</p>
-        <div className="calendar">{programSchedule.map(day => <div key={day.date} className={`day ${completeDates.has(day.date) ? 'completed' : incompleteDates.has(day.date) ? 'incomplete' : day.date < today ? 'missed' : 'upcoming'} ${day.date === today ? 'current' : ''} ${day.code === 'E' ? 'recovery' : ''}`} title={`${day.date}: ${day.title}`}><strong>{day.date.slice(5)}</strong><br />{completeDates.has(day.date) ? 'Done' : incompleteDates.has(day.date) ? 'Incomplete' : day.date < today ? 'Missed' : day.date === today ? 'Today' : 'Upcoming'}</div>)}</div>
+      <div className="section"><h2>Program calendar</h2><p className="muted">Select a day to preview its workout. Green: complete · outlined: missed or incomplete · lime border: today · underline: recovery</p>
+        <div className="calendar">{programSchedule.map(day => {
+          const status = completeDates.has(day.date) ? 'Done' : incompleteDates.has(day.date) ? 'Incomplete' : day.date < today ? 'Missed' : day.date === today ? 'Today' : 'Upcoming';
+          return <button type="button" key={day.date} className={`day ${completeDates.has(day.date) ? 'completed' : incompleteDates.has(day.date) ? 'incomplete' : day.date < today ? 'missed' : 'upcoming'} ${day.date === today ? 'current' : ''} ${day.code === 'E' ? 'recovery' : ''}`} aria-label={`${day.date}: ${day.title}, ${status}`} aria-expanded={calendarPreviewDate === day.date} aria-controls={calendarPreviewDate === day.date ? 'workout-preview' : undefined} onClick={() => setCalendarPreviewDate(current => current === day.date ? null : day.date)}><strong>{day.date.slice(5)}</strong><br />{status}</button>;
+        })}</div>
+        {calendarPreview && <WorkoutPreview session={calendarPreview} />}
       </div>
       <div className="section"><h2>Weekly completion</h2><div className="grid">{[0, 1, 2, 3].map(week => { const days = programSchedule.slice(week * 7, week * 7 + 7); return <div className="card" key={week}><span className="eyebrow">Week {week + 1}</span><br /><strong>{days.filter(day => completeDates.has(day.date)).length} / 7</strong></div>; })}</div></div>
       <div className="section"><h2>Session history</h2><div className="table-wrap"><table><thead><tr><th>Scheduled</th><th>Workout</th><th>Status</th><th>Started / ended</th><th>Active time</th><th>Exercise intervals</th></tr></thead><tbody>{records.slice().sort((a, b) => b.createdAt - a.createdAt).map(r => { const session = getSessionForDate(recordDate(r.id)); const completed = session?.timeline.slice(0, r.intervalIndex).filter(i => i.kind === 'work' || i.kind === 'tai-chi').length ?? 0; return <tr key={r.id}><td>{recordDate(r.id)}</td><td>{session?.title ?? 'Unknown'}</td><td>{r.status === 'complete' ? 'Complete' : 'Incomplete'}</td><td>{r.startedAt === null ? 'Not started' : new Date(r.startedAt).toLocaleString()}<br />{new Date(r.endedAt).toLocaleString()}</td><td>{formatTime(r.activeMs)}</td><td>{completed} / 15</td></tr>; })}</tbody></table></div>{records.length === 0 && <p className="muted">No sessions recorded yet.</p>}</div>

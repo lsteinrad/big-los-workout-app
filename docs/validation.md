@@ -36,6 +36,11 @@
 
 ## Remaining limitations
 
+- The calendar reminder export and previews were tested in desktop and
+  emulated mobile Chromium. Importing the calendar file and receiving an
+  alert were not tested on a physical phone or calendar app. An imported
+  alert depends on the calendar app retaining the alarm and being allowed to
+  notify; it is not a background notification scheduled by the web app.
 - The regular browser completion test resumes a near-complete snapshot and
   uses a simulated clock. The real-time check covers a demonstration in
   desktop Chromium only.

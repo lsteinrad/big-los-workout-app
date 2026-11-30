@@ -45,12 +45,23 @@ screen command.
 Before December 1, a demonstration is available and does not create history.
 On a scheduled date, review the safety notice and equipment, then start the
 five-second preparation countdown. The fixed workout follows automatically.
+Use **Preview today's workout**, or select a date in the Progress calendar, to
+see its equipment and phases without starting or changing the prescription.
 Pause, resume, stop and mute remain available on the workout screen. Closing,
 refreshing or backgrounding the page interrupts the session; resume explicitly
 when ready. Time the app cannot confirm is not credited. A stopped workout is
 incomplete. The app does not provide a second workout after completion.
 If the scheduled day passes while a workout is interrupted or active, it is
 stopped and recorded incomplete rather than moved to the following day.
+
+For weekday reminders, use **Download weekday calendar reminders** on your
+phone. Open the downloaded file and add its separate recurring event to your
+calendar; allow calendar notifications and confirm the imported event retains
+its 30-minute alert. It schedules a 10 a.m. event on weekdays from December 1
+through January 1, with a 9:30 a.m. alert in the calendar's local time. It
+does not modify an existing calendar block and may appear alongside it.
+Calendar import and background delivery depend on the phone and calendar app;
+the browser app itself cannot guarantee notifications while closed.
 
 Optional measurements can be recorded in Progress and never block exercise.
 Use the same form, timing and resistance for any comparison; do not exert
