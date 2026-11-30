@@ -323,7 +323,7 @@ function App() {
           <div className="actions"><button className="button-secondary" aria-expanded={todayPreview} aria-controls={todayPreview ? 'workout-preview' : undefined} onClick={() => setTodayPreview(value => !value)}>{before ? 'Preview December 1 workout' : "Preview today's workout"}</button></div>
         </>}
       </section>
-      {todayPreview && target && <WorkoutPreview session={target} />}
+      {todayPreview && target && <WorkoutPreview session={target} onClose={() => setTodayPreview(false)} />}
       <section className="card section" aria-labelledby="reminder-title">
         <h2 id="reminder-title">Weekday workout reminders</h2>
         <p>Get a 9:30 a.m. reminder for the 10 a.m. workout, Monday through Friday from December 1, 2026 through January 1, 2027, in your calendar's local time.</p>
@@ -388,7 +388,7 @@ function App() {
           const status = completeDates.has(day.date) ? 'Done' : incompleteDates.has(day.date) ? 'Incomplete' : day.date < today ? 'Missed' : day.date === today ? 'Today' : 'Upcoming';
           return <button type="button" key={day.date} className={`day ${completeDates.has(day.date) ? 'completed' : incompleteDates.has(day.date) ? 'incomplete' : day.date < today ? 'missed' : 'upcoming'} ${day.date === today ? 'current' : ''} ${day.code === 'E' ? 'recovery' : ''}`} aria-label={`${day.date}: ${day.title}, ${status}`} aria-expanded={calendarPreviewDate === day.date} aria-controls={calendarPreviewDate === day.date ? 'workout-preview' : undefined} onClick={() => setCalendarPreviewDate(current => current === day.date ? null : day.date)}><strong>{day.date.slice(5)}</strong><br />{status}</button>;
         })}</div>
-        {calendarPreview && <WorkoutPreview session={calendarPreview} />}
+        {calendarPreview && <WorkoutPreview session={calendarPreview} onClose={() => setCalendarPreviewDate(null)} />}
       </div>
       <div className="section"><h2>Weekly completion</h2><div className="grid">{[0, 1, 2, 3].map(week => { const days = programSchedule.slice(week * 7, week * 7 + 7); return <div className="card" key={week}><span className="eyebrow">Week {week + 1}</span><br /><strong>{days.filter(day => completeDates.has(day.date)).length} / 7</strong></div>; })}</div></div>
       <div className="section"><h2>Session history</h2><div className="table-wrap"><table><thead><tr><th>Scheduled</th><th>Workout</th><th>Status</th><th>Started / ended</th><th>Active time</th><th>Exercise intervals</th></tr></thead><tbody>{records.slice().sort((a, b) => b.createdAt - a.createdAt).map(r => { const session = getSessionForDate(recordDate(r.id)); const completed = session?.timeline.slice(0, r.intervalIndex).filter(i => i.kind === 'work' || i.kind === 'tai-chi').length ?? 0; return <tr key={r.id}><td>{recordDate(r.id)}</td><td>{session?.title ?? 'Unknown'}</td><td>{r.status === 'complete' ? 'Complete' : 'Incomplete'}</td><td>{r.startedAt === null ? 'Not started' : new Date(r.startedAt).toLocaleString()}<br />{new Date(r.endedAt).toLocaleString()}</td><td>{formatTime(r.activeMs)}</td><td>{completed} / 15</td></tr>; })}</tbody></table></div>{records.length === 0 && <p className="muted">No sessions recorded yet.</p>}</div>

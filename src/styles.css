@@ -57,6 +57,9 @@ p { line-height: 1.6; }
 .day.current { outline: 2px solid #d5ff60; }
 .day.upcoming { color: #b7c0b3; }
 .day.recovery { border-bottom: 3px solid #8fc9ba; }
+.workout-preview { width: min(680px, calc(100% - 32px)); max-height: calc(100dvh - 32px); padding: 22px; color: #f5f7f2; background: #1b211b; border: 1px solid #53634a; border-radius: 18px; overflow-y: auto; overscroll-behavior: contain; }
+.workout-preview::backdrop { background: rgb(0 0 0 / 75%); }
+.preview-toolbar { position: sticky; top: -22px; display: flex; justify-content: flex-end; background: #1b211b; padding: 0 0 12px; }
 .workout-preview strong { font-size: inherit; }
 .preview-phase { margin-top: 20px; }
 .preview-phase ol { padding-left: 24px; line-height: 1.7; }

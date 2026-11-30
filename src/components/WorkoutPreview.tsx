@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { exercises, type Session, type TimelineKind } from '../program';
 
 const phaseNames: Record<TimelineKind, string> = {
@@ -16,14 +17,20 @@ export function equipmentForSession(session: Session): string[] {
   return items.filter(item => !item.endsWith(' (optional)') || !items.includes(item.replace(' (optional)', '')));
 }
 
-export function WorkoutPreview({ session }: { session: Session }) {
+export function WorkoutPreview({ session, onClose }: { session: Session; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
+
   const phases = session.code === 'E'
     ? ['warmup', 'tai-chi', 'mobility', 'cooldown'] as const
     : ['warmup', 'work', 'finisher', 'cooldown'] as const;
   const work = session.timeline.find(interval => interval.kind === 'work');
   const rest = session.timeline.find(interval => interval.kind === 'rest');
 
-  return <section className="card section workout-preview" id="workout-preview" aria-labelledby="preview-title">
+  return <dialog ref={dialog} className="workout-preview" id="workout-preview" aria-labelledby="preview-title" onClose={onClose}>
+    <div className="preview-toolbar"><button type="button" className="button-secondary" onClick={() => dialog.current?.close()} aria-label="Close workout preview">Close</button></div>
     <p className="eyebrow">{session.date} · 30 minutes</p>
     <h2 id="preview-title">{session.title}</h2>
     <p><strong>Equipment:</strong> {equipmentForSession(session).join(', ')}.</p>
@@ -41,5 +48,5 @@ export function WorkoutPreview({ session }: { session: Session }) {
         <ol>{names.map(name => <li key={name}>{name}</li>)}</ol>
       </div>;
     })}
-  </section>;
+  </dialog>;
 }

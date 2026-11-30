@@ -46,7 +46,8 @@ Before December 1, a demonstration is available and does not create history.
 On a scheduled date, review the safety notice and equipment, then start the
 five-second preparation countdown. The fixed workout follows automatically.
 Use **Preview today's workout**, or select a date in the Progress calendar, to
-see its equipment and phases without starting or changing the prescription.
+open a preview of its equipment and phases without starting or changing the
+prescription. Close the preview or press Escape to return.
 Pause, resume, stop and mute remain available on the workout screen. Closing,
 refreshing or backgrounding the page interrupts the session; resume explicitly
 when ready. Time the app cannot confirm is not credited. A stopped workout is
