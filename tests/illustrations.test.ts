@@ -18,4 +18,11 @@ describe('prescribed exercise illustrations', () => {
     expect(markup).not.toContain('<svg');
     expect(markup).toContain('No illustration available');
   });
+
+  it('distinguishes the seated start from the standing phase of sit-to-stands', () => {
+    const markup = renderToStaticMarkup(createElement(ExerciseIllustration, { name: 'Chair sit-to-stands' }));
+    expect(markup).toContain('1. SEATED');
+    expect(markup).toContain('2. STAND');
+    expect(markup).toContain('begin seated near the front');
+  });
 });

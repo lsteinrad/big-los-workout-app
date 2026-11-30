@@ -26,7 +26,11 @@ server. Keep the command window open; close it to stop the server. Or run
 
 To check the production build: `npm test` and `npm run build`. To preview it:
 `npm run preview`. `npm run test:e2e` runs Playwright tests when browser
-dependencies are available.
+dependencies are available. An unattended real-time browser check takes over
+30 minutes and can be run in PowerShell with
+`$env:RUN_REALTIME_WORKOUT='1'; npm run test:e2e -- --project=desktop-chromium --workers=1 realtime.spec.ts`.
+Do not run another Playwright invocation at the same time: they use the same
+preview server port.
 
 For Cloudflare Pages, connect this repository and use `npm run build` as the
 build command and `dist` as the output directory. No Cloudflare credentials

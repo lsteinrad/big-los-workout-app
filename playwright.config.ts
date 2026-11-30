@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: './tests/e2e',
-  outputDir: './test-results/e2e',
+  outputDir: process.env.RUN_REALTIME_WORKOUT === '1' ? './test-results/realtime' : './test-results/e2e',
   timeout: 45_000,
   fullyParallel: false,
   reporter: 'list',

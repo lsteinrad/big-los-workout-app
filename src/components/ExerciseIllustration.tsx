@@ -54,7 +54,7 @@ const descriptions: Record<Movement, string> = {
   lateralRaise: 'Seated lateral raise: arms raised out to shoulder height, with empty hands.',
   bandLateralRaise: 'Seated band lateral raise: band under both feet, arms raised out to shoulder height.',
   pullApart: 'Seated pull-apart: arms extended at shoulder height, pulling the band apart in front.',
-  sitToStand: 'Sit-to-stand: standing in front of the chair, with feet beneath the body.',
+  sitToStand: 'Sit-to-stand: begin seated near the front of the chair, then rise to stand in front of it with feet beneath the body.',
   hipAbduction: 'Seated hip abduction: knees move apart while the feet remain on the floor.',
   bandHipAbduction: 'Seated band hip abduction: loop band above the knees, knees gently apart and feet on the floor.',
   legExtension: 'Seated leg extension: one knee straightens while the other foot stays on the floor.',
@@ -177,6 +177,26 @@ function FrontScene({ movement }: { movement: Movement }) {
 }
 
 function SideScene({ movement }: { movement: Movement }) {
+  if (movement === 'sitToStand') {
+    return <>
+      <g transform="translate(-10 30) scale(.65)">
+        <Chair side />
+        <Body>
+          <path d="M149 65 L145 124 M145 124 L205 130 L205 185 L220 185 M149 79 L169 103 L190 116" />
+        </Body>
+        <Head x={149} y={51} />
+      </g>
+      <g transform="translate(140 30) scale(.65)">
+        <Chair side />
+        <Body>
+          <path d="M205 44 L207 100 M207 100 L199 145 L198 185 L214 185 M207 100 L220 145 L222 185 L238 185 M205 58 L220 80 L236 90" />
+        </Body>
+        <Head x={205} y={30} />
+      </g>
+      <text x="69" y="185" textAnchor="middle" className="exercise-illustration__step">1. SEATED</text>
+      <text x="238" y="185" textAnchor="middle" className="exercise-illustration__step">2. STAND</text>
+    </>;
+  }
   if (movement === 'supportedCalfRaise') {
     return <>
       <Chair side />
@@ -231,12 +251,6 @@ function SideScene({ movement }: { movement: Movement }) {
       break;
     case 'raisingEnergy':
       arms = 'M149 79 Q173 90 207 98 M149 79 Q171 100 204 108';
-      break;
-    case 'sitToStand':
-      head = { x: 205, y: 30 };
-      torso = 'M205 44 L207 100';
-      legs = 'M207 100 L199 145 L198 185 L214 185 M207 100 L220 145 L222 185 L238 185';
-      arms = 'M205 58 L220 80 L236 90';
       break;
   }
   return <>

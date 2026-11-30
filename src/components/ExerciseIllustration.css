@@ -64,3 +64,9 @@
   stroke-width: 8;
   stroke-linecap: round;
 }
+
+.exercise-illustration__step {
+  fill: #173c49;
+  font-size: 13px;
+  font-weight: 700;
+}

@@ -3,26 +3,42 @@
 ## Checks performed
 
 - Production TypeScript/Vite build succeeded.
-- 42 Vitest checks passed for the dated schedule, exact timeline lengths and
+- 43 Vitest checks passed for the dated schedule, exact timeline lengths and
   minute lists, timer boundaries, interruption, persistence and backup,
   assessment comparisons, platform configuration and illustration matching.
-- 26 Playwright checks passed in desktop Chromium and emulated mobile Chromium:
+- 28 Playwright checks passed in desktop Chromium and emulated mobile Chromium:
   preparation, pause, reload, resume, stop, completion from a near-complete
   snapshot, date rollover, backup/restore, offline refresh, speech fallback,
   guided assessment, platform configuration, basic keyboard navigation and
-  layout. Browser clocks were simulated.
+  layout and the corrected sit-to-stand illustration. Browser clocks were
+  simulated; two opt-in real-time cases were skipped.
 - Desktop and mobile screenshots of the home page, first exercise, final
-  report and platform form were inspected. The illustration author compared
-  a contact sheet of all prescribed movements with the written instructions
-  and corrected several poses; this is not an independent clinical review.
+  report, platform form and sit-to-stand were inspected. An independent
+  nonclinical reviewer compared all 25 exercise illustrations against their
+  written instructions; the sit-to-stand was corrected to show both seated and
+  standing phases. These are schematic drawings, not clinical clearance.
+- An independent code review examined safety-critical behavior; it was not a
+  clinical or physical-device assessment.
+- An unattended, real-clock desktop Chromium demonstration reached its
+  completion screen after 1,805,957 ms including the five-second preparation.
+  All 45 scheduled intervals were observed in 1,805 samples; the last active
+  sample was at 1,799 seconds. No person exercised. The workout assertions
+  reached the logged result, but the Playwright invocation exited with an
+  error during teardown because its trace file was missing. A concurrent
+  Playwright invocation may have cleared the shared output directory; this
+  cause was not confirmed. After isolating the real-time output directory, a
+  second unattended desktop Chromium demonstration passed cleanly: 1,805,590
+  ms including preparation, 45 intervals observed in 1,805 samples, and a
+  last active sample at 1,799 seconds. No person exercised.
 - `npm audit --omit=dev` reported no production dependency vulnerabilities.
   The development dependency audit reported four moderate transitive
   advisories in the service-worker build toolchain.
 
 ## Remaining limitations
 
-- The browser completion test resumes a near-complete snapshot; no continuous
-  real-time 30-minute session was observed. Browser timer tests use fake clocks.
+- The regular browser completion test resumes a near-complete snapshot and
+  uses a simulated clock. The real-time check covers a demonstration in
+  desktop Chromium only.
 - No physical-phone, iOS/Safari, screen-reader, manual installation or full
   WCAG conformance test was performed. One earlier mobile test load appeared
   blank once and passed on rerun; its cause was not established.
