@@ -51,6 +51,9 @@ screen command.
 Before December 1, a demonstration is available and does not create history.
 On a scheduled date, review the safety notice and equipment, then start the
 five-second preparation countdown. The fixed workout follows automatically.
+Training days begin with five gradually more active minutes of chair and
+supported movements. Recovery days retain a gentle warm-up. No heart-rate zone
+is calculated: keep the effort conversational and slow down whenever needed.
 Use **Preview today's workout**, or select a date in the Progress calendar, to
 open a preview of its equipment and phases without starting or changing the
 prescription. Close the preview or press Escape to return.
@@ -58,8 +61,19 @@ Pause, resume, stop and mute remain available on the workout screen. Closing,
 refreshing or backgrounding the page interrupts the session; resume explicitly
 when ready. Time the app cannot confirm is not credited. A stopped workout is
 incomplete. The app does not provide a second workout after completion.
+**Instructions & safety** pauses the timer and opens full movement directions;
+close it and press **Resume** to continue. A stopped workout cannot be resumed.
 If the scheduled day passes while a workout is interrupted or active, it is
 stopped and recorded incomplete rather than moved to the following day.
+
+For circuit intervals, 10 reps are suggested, not required. Count each side as
+one rep when alternating, move with control, and stop when the timer ends;
+never rush to finish the count. Audio announces the movement and suggested
+reps briefly, using the device's available voice. Some illustrations alternate
+between start and movement poses; others are static diagrams. They are
+schematic, not demonstrations of timing, and respect reduced-motion settings.
+The core workout screen is designed for a phone without page scrolling;
+instruction dialogs and accessibility zoom may require scrolling.
 
 For weekday reminders, use **Download weekday calendar reminders** on your
 phone. Open the downloaded file and add its separate recurring event to your
@@ -71,14 +85,16 @@ Calendar import and background delivery depend on the phone and calendar app;
 the browser app itself cannot guarantee notifications while closed.
 
 Optional measurements can be recorded in Progress and never block exercise.
-Before the first workout of each local Monday-to-Sunday week, an optional
-weigh-in appears until a weight is recorded that week. Progress tracks recorded
-weights against the 270 lb goal. Entries without an identifiable lb or kg unit
-are not used in that tracker.
+The preparation dialog always offers an optional current-weight entry and
+indicates whether a weight has already been recorded in the local
+Monday-to-Sunday week. Progress tracks recorded weights against the 270 lb
+goal. Entries without an identifiable lb or kg unit are not used in that tracker.
 Band colors vary by manufacturer. In the pre-workout review or Progress,
-identify the manufacturer and verify the lightest compatible long and/or
-loop band colors from its guidance; unverified types do not receive a color
-recommendation. This is a one-time setup, not medical clearance.
+identify the manufacturer and select compatible long and/or loop band colors
+using its guidance. If a band feels too easy, you can select another compatible
+color; do not infer resistance from a color alone. Choose resistance you can
+control while breathing normally and speaking comfortably; use less resistance
+or no band if needed. This is not medical clearance.
 Use the same form, timing and resistance for any comparison; do not exert
 maximally. On baseline and reassessment days the relevant existing workout
 interval is identified, and an optional count can be saved after completion.

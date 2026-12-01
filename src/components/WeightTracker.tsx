@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { type MetricRecord } from '../engine';
 import { WEIGHT_GOAL_LB, weightInPounds } from '../weight';
 
-export function WeeklyWeighIn({ onSave }: { onSave: (weight: number) => Promise<void> }) {
+export function WeeklyWeighIn({ onSave, recordedThisWeek }: { onSave: (weight: number) => Promise<void>; recordedThisWeek: boolean }) {
   const [value, setValue] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -23,10 +23,10 @@ export function WeeklyWeighIn({ onSave }: { onSave: (weight: number) => Promise<
 
   return <form className="weekly-weigh-in" onSubmit={event => void submit(event)}>
     <h3>Weekly weigh-in</h3>
-    <p>Optional: record your current weight in pounds. You can start without entering it.</p>
+    <p>{recordedThisWeek ? 'A weight is recorded this week. You can also add today’s weight.' : 'Your weekly weigh-in is due.'} Recording is optional; you can start without it.</p>
     <label htmlFor="weekly-weight">Current weight (lb)</label>
     <input id="weekly-weight" type="number" inputMode="decimal" min="0" step="any" value={value} onChange={event => setValue(event.target.value)} />
-    <div className="actions"><button type="submit" className="button-secondary" disabled={busy}>Save weekly weight</button></div>
+    <div className="actions"><button type="submit" className="button-secondary" disabled={busy}>Save weight</button></div>
     {message && <p role="status">{message}</p>}
   </form>;
 }

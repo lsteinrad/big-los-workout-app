@@ -6,7 +6,7 @@ type Movement =
   | 'sitToStand' | 'hipAbduction' | 'bandHipAbduction' | 'legExtension' | 'kneeLift' | 'calfRaise' | 'supportedCalfRaise'
   | 'supportedSquat' | 'standingKneeRaise' | 'standingMarch' | 'standingSideStep' | 'standingBoxing' | 'standingJack' | 'standingHamstringCurl'
   | 'crunch' | 'crossCrunch' | 'rotation' | 'sideBend' | 'bridge' | 'birdDog'
-  | 'boxing' | 'jack' | 'march' | 'toeTap' | 'overheadReach'
+  | 'boxing' | 'marchBoxing' | 'jack' | 'march' | 'toeTap' | 'overheadReach'
   | 'cloudHands' | 'holdingBall' | 'pushingWaves' | 'partingMane' | 'raisingEnergy'
   | 'unknown';
 
@@ -44,6 +44,7 @@ const movementsByName: Record<string, Movement> = {
   'mat glute bridges': 'bridge',
   'mat bird dogs': 'birdDog',
   'seated boxing': 'boxing',
+  'seated knee raises and punches': 'marchBoxing',
   'seated low impact jumping jacks': 'jack',
   'seated power marching': 'march',
   'alternating toe taps': 'toeTap',
@@ -83,6 +84,7 @@ const descriptions: Record<Movement, string> = {
   bridge: 'Floor bridge: lying on a mat with knees bent and feet planted, hips lifted.',
   birdDog: 'Bird dog: on a mat, one hand and knee support the body while the opposite arm and leg extend.',
   boxing: 'Seated boxing: one arm punches forward at chest height while the other hand stays near the chest.',
+  marchBoxing: 'Seated knee raise and punch: lift one knee as the opposite arm punches forward, then lower and alternate.',
   jack: 'Seated jack: one foot steps out as the arms open, with hips supported on the chair.',
   march: 'Seated march: one foot lifts from the floor as the opposite arm swings forward.',
   toeTap: 'Seated toe tap: one leg reaches forward with the toes touching the floor.',
@@ -302,6 +304,10 @@ function SideScene({ movement }: { movement: Movement }) {
     case 'boxing':
       arms = 'M149 79 L177 89 L226 89 M149 79 L164 100 L178 92';
       break;
+    case 'marchBoxing':
+      legs = 'M145 124 L205 130 L205 185 L220 185 M145 124 L201 108 L213 146 L225 146';
+      arms = 'M149 79 L177 89 L226 89 M149 79 L164 100 L178 92';
+      break;
     case 'pushingWaves':
       arms = 'M149 79 Q174 91 215 91 M149 79 Q172 101 211 101';
       break;
@@ -338,24 +344,84 @@ function FloorScene({ movement }: { movement: 'bridge' | 'birdDog' }) {
 
 const sideMovements: Movement[] = [
   'chestPress', 'row', 'sitToStand', 'legExtension', 'kneeLift', 'crunch',
-  'boxing', 'march', 'toeTap', 'supportedCalfRaise', 'pushingWaves', 'raisingEnergy',
+  'boxing', 'marchBoxing', 'march', 'toeTap', 'supportedCalfRaise', 'pushingWaves', 'raisingEnergy',
   'supportedSquat', 'standingKneeRaise', 'standingMarch', 'standingBoxing', 'standingHamstringCurl',
 ];
+
+const animatedMovements: Movement[] = [
+  'curl', 'chestPress', 'row', 'pullApart', 'bandHipAbduction', 'kneeLift', 'march',
+  'boxing', 'marchBoxing', 'jack', 'supportedSquat', 'standingKneeRaise', 'standingMarch',
+  'supportedCalfRaise', 'standingSideStep', 'standingJack', 'crossCrunch', 'rotation', 'sideBend', 'bridge', 'birdDog',
+];
+
+function StartScene({ movement }: { movement: Movement }) {
+  if (movement === 'bridge') {
+    return <><path d="M38 190 H282" className="exercise-illustration__mat" /><Body><path d="M88 173 L151 174 L197 143 L223 181 L239 181" /><path d="M104 165 L124 181 L151 181" /></Body><Head x={75} y={174} /></>;
+  }
+  if (movement === 'birdDog') {
+    return <><path d="M38 190 H282" className="exercise-illustration__mat" /><Body><path d="M126 104 L181 105 M126 104 L116 147 L108 181 M181 105 L184 181 L210 181" /></Body><Head x={112} y={96} /></>;
+  }
+  if (movement === 'standingSideStep') {
+    return <><Body><path d="M160 52 L160 112 M160 70 L130 91 L110 105 M160 70 L190 91 L210 105 M160 112 L143 152 L143 185 L155 185 M160 112 L176 152 L176 185 L188 185" /></Body><Head x={160} y={38} /><path d="M80 108 H240 M90 108 V190 M230 108 V190" className="exercise-illustration__chair" /></>;
+  }
+  if (movement === 'standingJack') {
+    return <><g transform="translate(95 0)"><Chair side /></g><Body><path d="M160 52 L160 112 M160 70 L182 80 L200 80 M160 70 L139 91 L135 120 M160 112 L145 150 L145 185 L157 185 M160 112 L175 150 L175 185 L187 185" /></Body><Head x={160} y={38} /></>;
+  }
+  if (['curl', 'pullApart', 'bandHipAbduction', 'jack', 'crossCrunch', 'rotation', 'sideBend'].includes(movement)) {
+    let arms = 'M160 79 L135 91 L130 120 M160 79 L185 91 L190 120';
+    const legs = 'M160 125 L133 145 L133 185 M160 125 L187 145 L187 185 M122 185h18 M180 185h18';
+    let band: ReactNode = null;
+    if (movement === 'curl') band = <path d="M130 120 L130 185 Q160 194 190 185 L190 120" />;
+    if (movement === 'pullApart') {
+      arms = 'M160 79 L137 89 L148 102 M160 79 L183 89 L172 102';
+      band = <path d="M148 102 Q160 105 172 102" />;
+    }
+    if (movement === 'bandHipAbduction') band = <ellipse cx="160" cy="138" rx="26" ry="7" />;
+    if (movement === 'crossCrunch') arms = 'M160 79 L135 95 L145 60 M160 79 L185 95 L175 60';
+    if (movement === 'rotation') arms = 'M160 79 L135 90 L170 101 M160 79 L185 90 L150 101';
+    return <><Chair /><Body><path d="M160 66 L160 125" /><path d={legs} /><path d={arms} /></Body>{band && <g className="exercise-illustration__band">{band}</g>}<Head /></>;
+  }
+  if (['supportedSquat', 'standingKneeRaise', 'standingMarch'].includes(movement)) {
+    return <><Chair side /><Body><path d="M65 56 L65 112 M65 70 L85 80 L105 80 M65 76 L86 88 L105 84 M65 112 L60 152 L60 185 L72 185 M65 112 L75 152 L75 185 L87 185" /></Body><Head x={65} y={42} /></>;
+  }
+  if (movement === 'supportedCalfRaise') {
+    return <><Chair side /><Body><path d="M68 57 L68 115 M68 70 L85 81 L105 80 M68 75 L87 87 L105 84 M68 115 L63 154 L64 185 L77 185 M68 115 L79 154 L80 185 L93 185" /></Body><Head x={68} y={43} /></>;
+  }
+  let legs = 'M145 124 L205 130 L205 185 L220 185';
+  let arms = 'M149 79 L160 105 L176 135';
+  let band: ReactNode = null;
+  if (movement === 'chestPress') {
+    arms = 'M149 79 L166 96 L176 83';
+    band = <path d="M176 83 Q145 88 140 92 Q133 97 140 102 Q155 103 176 91" />;
+  } else if (movement === 'row') {
+    legs = 'M145 124 L199 136 L245 158 L257 158 M145 124 L202 144 L241 167 L253 167';
+    arms = 'M149 79 L180 88 L201 105';
+    band = <path d="M201 105 L253 158 L253 167 L201 113" />;
+  } else if (movement === 'boxing' || movement === 'marchBoxing') {
+    arms = 'M149 79 L164 100 L178 92 M149 79 L161 96 L174 89';
+  }
+  return <><Chair side />{band && <g className="exercise-illustration__band">{band}</g>}<Body><path d="M149 65 L145 124" /><path d={legs} /><path d={arms} /></Body><Head x={149} y={51} /></>;
+}
 
 export default function ExerciseIllustration({ name }: { name: string }) {
   const movement = identifyMovement(name);
   const description = descriptions[movement];
+  const animated = animatedMovements.includes(movement);
+  const scene = movement === 'bridge' || movement === 'birdDog'
+    ? <FloorScene movement={movement} />
+    : sideMovements.includes(movement)
+      ? <SideScene movement={movement} />
+      : <FrontScene movement={movement} />;
   return (
     <figure className="exercise-illustration">
       {movement !== 'unknown' && <svg viewBox="0 0 320 210" aria-hidden="true" focusable="false">
         <path d="M35 190 H285" className="exercise-illustration__ground" />
-        {movement === 'bridge' || movement === 'birdDog'
-          ? <FloorScene movement={movement} />
-          : sideMovements.includes(movement)
-            ? <SideScene movement={movement} />
-            : <FrontScene movement={movement} />}
+        {animated ? <>
+          <g className="exercise-illustration__frame exercise-illustration__frame--start"><StartScene movement={movement} /><text x="20" y="20" className="exercise-illustration__step">START</text></g>
+          <g className="exercise-illustration__frame exercise-illustration__frame--end">{scene}<text x="20" y="20" className="exercise-illustration__step">MOVE</text></g>
+        </> : scene}
       </svg>}
-      <figcaption>{description}</figcaption>
+      <figcaption>{animated ? 'Animated start and movement positions; follow your own controlled pace. ' : ''}{description}</figcaption>
     </figure>
   );
 }

@@ -20,7 +20,7 @@ export function BandConfiguration({ initial, onSave, onClear }: {
     if (!verified) { setMessage('Confirm the colors against the manufacturer’s information before saving.'); return; }
     let configuration: Configuration;
     try { configuration = validateBandConfiguration({ manufacturer, longBand, loopBand }); }
-    catch { setMessage('Enter the manufacturer and at least one verified lightest band.'); return; }
+    catch { setMessage('Enter the manufacturer and at least one compatible band.'); return; }
     setBusy(true);
     try { await onSave(configuration); setMessage('Band guidance saved on this device.'); }
     catch (error) { setMessage(`Could not save band guidance: ${String(error)}`); }
@@ -28,17 +28,17 @@ export function BandConfiguration({ initial, onSave, onClear }: {
   }
 
   return <form onSubmit={event => void submit(event)}>
-    <p>Colors are not standardized. Use your manufacturer’s information to identify the lightest compatible band for each type; leave unknown types unverified. This does not establish that a band is safe for you.</p>
+    <p>Colors are not standardized. Check your manufacturer’s information and choose a compatible band you can move with smoothly while breathing and speaking comfortably. If your current band is too easy, you can select another compatible color. Leave unknown types unselected. This does not establish medical clearance.</p>
     <fieldset disabled={busy}>
       <label>Band manufacturer <input maxLength={200} value={manufacturer} onChange={event => { setManufacturer(event.target.value); setVerified(false); }} /></label>
-      <label>Lightest long band
+      <label>Selected long band
         <select value={longBand ?? ''} onChange={event => { setLongBand(colorValue(event.target.value)); setVerified(false); }}>
-          <option value="">Not verified</option>{BAND_COLORS.map(color => <option key={color} value={color}>{color}</option>)}
+          <option value="">Not selected</option>{BAND_COLORS.map(color => <option key={color} value={color}>{color}</option>)}
         </select>
       </label>
-      <label>Lightest loop band
+      <label>Selected loop band
         <select value={loopBand ?? ''} onChange={event => { setLoopBand(colorValue(event.target.value)); setVerified(false); }}>
-          <option value="">Not verified</option>{BAND_COLORS.map(color => <option key={color} value={color}>{color}</option>)}
+          <option value="">Not selected</option>{BAND_COLORS.map(color => <option key={color} value={color}>{color}</option>)}
         </select>
       </label>
       <label><input type="checkbox" checked={verified} onChange={event => setVerified(event.target.checked)} /> I checked the selected colors against the manufacturer’s resistance information.</label>

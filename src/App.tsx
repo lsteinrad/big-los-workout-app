@@ -6,7 +6,7 @@ import { equipmentForSession, WorkoutPreview } from './components/WorkoutPreview
 import { BandConfiguration as BandConfigurationForm } from './components/BandConfiguration';
 import { WeeklyWeighIn, WeightTracker } from './components/WeightTracker';
 import { compareAssessments, measurementsForDate } from './assessment';
-import { bandGuidance } from './bands';
+import { bandGuidance, bandLabel } from './bands';
 import { Coach } from './coaching';
 import { weekdayReminderCalendar } from './reminders';
 import { weightRecordedThisWeek } from './weight';
@@ -22,6 +22,7 @@ const END = '2027-01-01';
 const safety = 'Talk in complete sentences and breathe naturally. Never hold your breath or rush. Stop for chest pain, dizziness, faintness, or unusual shortness of breath and seek appropriate medical evaluation. If you suspect a heart attack, call local emergency services immediately (911 in the US). Consult a clinician before starting; this app cannot establish medical clearance.';
 const localDate = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 const recordDate = (id: string) => id.split('|')[0];
+const sessionForId = (id: string) => getSessionForDate(recordDate(id), id.endsWith('|v2') ? 'current' : 'legacy');
 const formatTime = (ms: number) => {
   const seconds = Math.ceil(Math.max(0, ms) / 1000);
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
@@ -63,16 +64,20 @@ function App() {
   const [starting, setStarting] = useState(false);
   const [todayPreview, setTodayPreview] = useState(false);
   const [calendarPreviewDate, setCalendarPreviewDate] = useState<string | null>(null);
-  const reviewRef = useRef<HTMLElement>(null);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const reviewRef = useRef<HTMLDialogElement>(null);
+  const detailsRef = useRef<HTMLDialogElement>(null);
   const coach = useRef(new Coach(() => setAudioUnavailable(true)));
   const queue = useRef<Promise<void>>(Promise.resolve());
   const lastSave = useRef(0);
   const lastCue = useRef('');
-  const fiveCue = useRef('');
 
   useEffect(() => {
-    if (review) reviewRef.current?.scrollIntoView({ block: 'start' });
+    if (review) reviewRef.current?.showModal();
   }, [review]);
+  useEffect(() => {
+    if (detailsOpen) detailsRef.current?.showModal();
+  }, [detailsOpen]);
 
   const refresh = useCallback(async (storage: WorkoutStorage) => {
     const [sessions, measurements] = await Promise.all([storage.listSessions(), storage.listMetrics()]);
@@ -162,7 +167,7 @@ function App() {
     return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', onVisibility); };
   }, [update]);
 
-  const currentSession = snapshot ? getSessionForDate(recordDate(snapshot.sessionId)) : undefined;
+  const currentSession = snapshot ? sessionForId(snapshot.sessionId) : undefined;
   const progress = snapshot ? getProgress(snapshot) : null;
   const interval = currentSession && progress ? currentSession.timeline[progress.intervalIndex] : undefined;
   const exercise = interval?.exerciseId ? exercises[interval.exerciseId] : undefined;
@@ -174,24 +179,19 @@ function App() {
   useEffect(() => {
     if (!snapshot || !progress || !currentSession) return;
     if (snapshot.status === 'complete') {
-      if (lastCue.current !== 'complete') { lastCue.current = 'complete'; coach.current.say('Workout complete. Take a moment to recover.'); }
+      if (lastCue.current !== 'complete') { lastCue.current = 'complete'; coach.current.say('Workout complete.'); }
       return;
     }
     if (snapshot.status !== 'running' || !interval) return;
     const key = `${snapshot.sessionId}:${progress.intervalIndex}`;
     if (lastCue.current !== key) {
       lastCue.current = key;
-      const next = currentSession.timeline[progress.intervalIndex + 1];
-      const prefix = interval.round ? `Round ${interval.round}. ` : '';
-      const bandCue = exercise && interval.kind !== 'rest' ? bandGuidance(exercise.id, bands) : null;
-      coach.current.say(`${prefix}${interval.kind}. ${interval.kind === 'rest' ? interval.guidance : exercise ? `${exercise.name}. ${bandCue ?? ''} ${exercise.positioning} ${exercise.instructions.join(' ')} ${exercise.breathing}` : `${interval.label ?? ''}. ${interval.guidance}`}${activeAssessment ? ' You may count this interval if you wish. Do not rush.' : ''}${next && interval.kind === 'rest' ? ` Next: ${next.exerciseId ? exercises[next.exerciseId].name : next.label ?? next.kind}.` : ''}`);
+      if (interval.kind !== 'rest') {
+        const name = interval.label ?? exercise?.name ?? 'Workout';
+        coach.current.say(`${name}${interval.suggestedReps ? `, ${interval.suggestedReps} reps` : ''}.`);
+      }
     }
-    if (progress.intervalRemainingMs <= 5000 && fiveCue.current !== key) {
-      fiveCue.current = key;
-      coach.current.beep();
-      coach.current.say('Five seconds remaining.');
-    }
-  }, [snapshot, progress?.intervalIndex, progress?.intervalRemainingMs, currentSession, interval, exercise, activeAssessment, bands]);
+  }, [snapshot, progress?.intervalIndex, currentSession, interval, exercise]);
 
   const completeDates = new Set(records.filter(r => r.status === 'complete').map(r => recordDate(r.id)));
   const incompleteDates = new Set(records.filter(r => r.status === 'stopped').map(r => recordDate(r.id)));
@@ -220,7 +220,6 @@ function App() {
   const begin = async () => {
     if (!target || (!before && hasCompleted) || !db || starting) return;
     setStarting(true);
-    coach.current.unlock();
     try {
       if (!before && (await db.listSessions()).some(r => recordDate(r.id) === today && r.status === 'complete')) {
         await refresh(db);
@@ -231,10 +230,7 @@ function App() {
     demoRef.current = isDemo;
     setDemo(isDemo);
     lastCue.current = '';
-    fiveCue.current = '';
-    coach.current.unlock();
-    coach.current.say('Get ready. Your workout starts in five seconds.');
-    const next = createWorkout(target.timeline.map((item, index) => ({ id: String(index), seconds: item.durationSeconds })), Date.now(), { sessionId: `${target.date}|${uid()}` });
+    const next = createWorkout(target.timeline.map((item, index) => ({ id: String(index), seconds: item.durationSeconds })), Date.now(), { sessionId: `${target.date}|${uid()}|v2` });
     update(next, true);
     setReview(false);
     setScreen('workout');
@@ -248,7 +244,7 @@ function App() {
     if (!current) return;
     coach.current.cancel();
     const next = action === 'pause' ? pause(current, Date.now()) : action === 'resume' ? resume(current, Date.now()) : stop(current, Date.now());
-    if (action === 'resume') { lastCue.current = ''; coach.current.unlock(); }
+    if (action === 'resume') lastCue.current = '';
     update(next, true);
   };
 
@@ -280,7 +276,7 @@ function App() {
       const all = [...backup.sessions, ...(backup.snapshot ? [backup.snapshot] : [])];
       for (const item of all) {
         const id = 'sessionId' in item ? item.sessionId : item.id;
-        const session = getSessionForDate(recordDate(id));
+        const session = sessionForId(id);
         if (!session || item.intervals.length !== session.timeline.length ||
           item.intervals.some((interval, index) => interval.id !== String(index) || interval.seconds !== session.timeline[index].durationSeconds)) {
           throw new Error('Backup contains a session that does not match this program version.');
@@ -300,11 +296,13 @@ function App() {
     } catch (e) { setError(`Restore failed or the restored data could not be refreshed; check your data before retrying: ${String(e)}`); }
   };
   const exportCsv = () => {
-    const rows = [['Scheduled date', 'Workout', 'Status', 'Started', 'Ended', 'Active minutes', 'Completed exercise intervals'], ...records.map(r => { const session = getSessionForDate(recordDate(r.id)); return [recordDate(r.id), session?.title ?? 'Unknown', r.status, r.startedAt === null ? '' : new Date(r.startedAt).toISOString(), new Date(r.endedAt).toISOString(), (r.activeMs / 60000).toFixed(2), String(session?.timeline.slice(0, r.intervalIndex).filter(i => i.kind === 'work' || i.kind === 'tai-chi').length ?? 0)]; })];
+    const rows = [['Scheduled date', 'Workout', 'Status', 'Started', 'Ended', 'Active minutes', 'Completed exercise intervals'], ...records.map(r => { const session = sessionForId(r.id); return [recordDate(r.id), session?.title ?? 'Unknown', r.status, r.startedAt === null ? '' : new Date(r.startedAt).toISOString(), new Date(r.endedAt).toISOString(), (r.activeMs / 60000).toFixed(2), String(session?.timeline.slice(0, r.intervalIndex).filter(i => i.kind === 'work' || i.kind === 'tai-chi').length ?? 0)]; })];
     download('big-los-history.csv', rows.map(row => row.map(cell => `"${String(cell).replaceAll('"', '""')}"`).join(',')).join('\r\n'), 'text/csv');
   };
 
-  return <main className="app-shell">
+  const liveWorkout = screen === 'workout' && snapshot !== null && !['complete', 'stopped'].includes(snapshot.status);
+  const inPreparation = snapshot?.status === 'preparation' || snapshot?.resumePhase === 'preparation';
+  return <main className={`app-shell${liveWorkout ? ' app-shell--workout' : ''}`}>
     <header className="topbar">
       <div className="brand"><span className="brand-mark">B</span><span>BIG LO'S<br /><small className="muted">NO DECISIONS. JUST SHOW UP.</small></span></div>
       <nav className="nav" aria-label="Main navigation">
@@ -350,9 +348,9 @@ function App() {
         }}>Download weekday calendar reminders</button>
       </section>
       <p className="notice">{safety}</p>
-      {review && <section ref={reviewRef} className="card section" aria-labelledby="ready-title">
+      {review && <dialog ref={reviewRef} className="workout-preview preparation-dialog" aria-labelledby="ready-title" onClose={() => setReview(false)}>
         <h2 id="ready-title">Before you begin</h2>
-        {!before && !weightRecordedThisWeek(metrics, new Date()) && db && <WeeklyWeighIn onSave={async value => {
+        {db && <WeeklyWeighIn recordedThisWeek={weightRecordedThisWeek(metrics, new Date())} onSave={async value => {
           await db.saveMetric({ id: uid(), recordedAt: Date.now(), kind: 'Body weight', value, unit: 'lb' });
           await refresh(db);
         }} />}
@@ -364,13 +362,13 @@ function App() {
             onClear={async () => { await db.clearBandConfiguration(); setBands(null); setBandFormVersion(version => version + 1); }} />
         </details>}
         {!before && measurementsForDate(today).map(item => <p key={item.kind}>Optional: {item.instructions} Do not rush or exert maximally; record it after the workout.</p>)}
-        <div className="actions"><button className="button-primary" disabled={starting} onClick={() => void begin()}>Begin preparation</button><button className="button-secondary" onClick={() => setReview(false)}>Not now</button></div>
-      </section>}
+        <div className="actions"><button className="button-primary" disabled={starting} onClick={() => void begin()}>Begin preparation</button><button className="button-secondary" onClick={() => reviewRef.current?.close()}>Not now</button></div>
+      </dialog>}
     </>}
     {screen === 'workout' && snapshot && currentSession && progress && <>
-      <section className="section">
-        <div className="eyebrow">{demo ? 'Demonstration · not saved' : currentSession.title} · {snapshot.status}</div>
+      <section className={liveWorkout ? `live-workout${snapshot.status === 'paused' || snapshot.status === 'interrupted' ? ' live-workout--paused' : ''}` : 'section'}>
         {snapshot.status === 'complete' || snapshot.status === 'stopped' ? <>
+          <div className="eyebrow">{demo ? 'Demonstration · not saved' : currentSession.title} · {snapshot.status}</div>
           <h1>{snapshot.status === 'complete' ? 'You showed up.' : 'Workout stopped.'}</h1>
           <p>{snapshot.status === 'complete' ? 'Your 30-minute session is complete.' : `${formatTime(snapshot.activeMs)} of activity recorded as incomplete.`}</p>
           <p>{demo ? 'This demonstration does not affect history.' : saved ? 'Saved on this device.' : 'Saving on this device…'}</p>
@@ -380,28 +378,42 @@ function App() {
           {snapshot.status === 'complete' && !demo && saved && <AssessmentCapture date={currentSession.date} sessionId={snapshot.sessionId} onSave={saveAssessmentMetric} />}
           {snapshot.status === 'complete' && !demo && saved && currentSession.assessment === 'final' && <AssessmentReport metrics={metrics} completedPrimary={completedPrimary} completedMinutes={completedMinutes} onSave={saveAssessmentMetric} />}
         </> : <>
-          <div className="workout-layout">
-            <div>
-              <p className="eyebrow">{snapshot.status === 'preparation' || snapshot.resumePhase === 'preparation' ? 'Get ready' : `${interval?.kind ?? ''}${interval?.round ? ` · round ${interval.round} of 3` : ''}`}</p>
-              <h2>{snapshot.status === 'preparation' || snapshot.resumePhase === 'preparation' ? 'Preparation' : interval?.kind === 'rest' ? 'Recovery' : exercise?.name ?? interval?.label ?? 'Workout'}</h2>
-              <div className="timer" aria-label="Time remaining">{formatTime(snapshot.status === 'preparation' || snapshot.resumePhase === 'preparation' ? progress.preparationRemainingMs : progress.intervalRemainingMs)}</div>
-              <p className="muted">Total remaining {formatTime(progress.remainingMs)} · {Math.floor(progress.activeMs / 60000)} of 30 minutes</p>
-              <div className="progress-track" role="progressbar" aria-label="Workout progress" aria-valuemin={0} aria-valuemax={1800} aria-valuenow={Math.floor(progress.activeMs / 1000)}><div className="progress-fill" style={{ width: `${progress.activeMs / progress.totalMs * 100}%` }} /></div>
-              <div className="actions">
-                {snapshot.status === 'paused' || snapshot.status === 'interrupted' ? <button className="button-primary" onClick={() => changeState('resume')}>Resume</button> : <button className="button-secondary" onClick={() => changeState('pause')}>Pause</button>}
-                <button className="button-secondary button-danger" onClick={() => changeState('stop')}>Stop workout</button>
-                <button className="button-secondary" onClick={() => { const next = !muted; setMuted(next); coach.current.setMuted(next); }}>{muted ? 'Unmute' : 'Mute'}</button>
-              </div>
-              {snapshot.status === 'interrupted' && <p className="notice" role="status">Workout paused because the app was inactive or reopened. No unobserved time was counted. Resume when ready.</p>}
-              {snapshot.status === 'paused' && <p role="status">Paused. Your timer is not running.</p>}
-              <div className="instruction" aria-live="polite">
-                {snapshot.status === 'preparation' || snapshot.resumePhase === 'preparation' ? 'Settle into a stable position and get ready.' : <><p>{interval?.guidance}</p>{exercise && interval?.kind !== 'rest' && <><p><strong>Start:</strong> {exercise.positioning}</p><ol>{exercise.instructions.map(step => <li key={step}>{step}</li>)}</ol><p><strong>Breathing:</strong> {exercise.breathing}</p><p><strong>Form:</strong> Avoid {exercise.mistakes.join(' and ').toLowerCase()}.</p><p><strong>Resistance:</strong> {exercise.resistance}</p>{bandGuidance(exercise.id, bands) && <p><strong>Band:</strong> {bandGuidance(exercise.id, bands)}</p>}<p><strong>Safety:</strong> {exercise.safety}</p></>}</>}
-                {snapshot.status === 'running' && activeAssessment && <p><strong>Optional:</strong> {activeAssessment.instructions} Do not rush or exert maximally.</p>}
-              </div>
-              <p className="muted">Next: {(() => { const next = currentSession.timeline[progress.intervalIndex + 1]; return !next ? 'Completion' : next.kind === 'rest' ? 'Recovery' : next.exerciseId ? exercises[next.exerciseId].name : next.label ?? next.kind; })()}</p>
-            </div>
-            <aside>{exercise && interval?.kind !== 'rest' && <ExerciseIllustration name={exercise.name} />}<p className="notice">{safety}</p></aside>
+          <div className="live-heading">
+            <span className="eyebrow">{demo ? 'Demonstration · not saved' : currentSession.title} · {inPreparation ? 'Get ready' : `${interval?.kind ?? ''}${interval?.round ? ` · round ${interval.round} of 3` : ''}`}</span>
+            <span className="muted">Total {formatTime(progress.remainingMs)}</span>
           </div>
+          <div className="progress-track" role="progressbar" aria-label="Workout progress" aria-valuemin={0} aria-valuemax={1800} aria-valuenow={Math.floor(progress.activeMs / 1000)}><div className="progress-fill" style={{ width: `${progress.activeMs / progress.totalMs * 100}%` }} /></div>
+          <div className="live-primary">
+            <h2>{inPreparation ? 'Preparation' : interval?.kind === 'rest' ? 'Recovery' : interval?.label ?? exercise?.name ?? 'Workout'}</h2>
+            <div className="timer" aria-label="Time remaining">{formatTime(inPreparation ? progress.preparationRemainingMs : progress.intervalRemainingMs)}</div>
+            {interval?.suggestedReps && !inPreparation && <p className="rep-target">{interval.suggestedReps} reps suggested</p>}
+            {exercise && interval?.kind !== 'rest' && !inPreparation && <div className="workout-visual"><ExerciseIllustration name={exercise.name} /></div>}
+            <div className="instruction live-instruction" aria-live="polite">
+              {inPreparation ? 'Settle into a stable position and get ready.' : interval?.kind === 'rest' ? 'Recover and prepare for the next movement.' : exercise ? exercise.instructions[0] : interval?.guidance}
+            </div>
+            {interval?.suggestedReps && !inPreparation && <p className="rep-note">Move with control; stop when the timer ends. When alternating, count each side as one rep.</p>}
+            {exercise && interval?.kind !== 'rest' && !inPreparation && bandLabel(exercise.id, bands) && <p className="live-band">{bandLabel(exercise.id, bands)}</p>}
+            <p className="live-next muted">Next: {(() => { const next = currentSession.timeline[progress.intervalIndex + 1]; return !next ? 'Completion' : next.kind === 'rest' ? 'Recovery' : next.label ?? (next.exerciseId ? exercises[next.exerciseId].name : next.kind); })()}</p>
+          </div>
+          {snapshot.status === 'interrupted' && <p className="live-status" role="status">Workout paused because the app was inactive or reopened. No unobserved time was counted. Resume when ready.</p>}
+          {snapshot.status === 'paused' && <p className="live-status" role="status">Paused. Your timer is not running.</p>}
+          <p className="live-safety">Breathe normally · Talk comfortably · Stop if unwell</p>
+          <div className="live-controls">
+            {snapshot.status === 'paused' || snapshot.status === 'interrupted' ? <button className="button-primary" onClick={() => changeState('resume')}>Resume</button> : <button className="button-primary" onClick={() => changeState('pause')}>Pause</button>}
+            <button className="button-secondary button-danger" onClick={() => changeState('stop')}>Stop workout</button>
+            <button className="button-secondary" onClick={() => { const next = !muted; setMuted(next); coach.current.setMuted(next); }}>{muted ? 'Unmute' : 'Mute'}</button>
+            <button className="button-secondary" onClick={() => { if (snapshot.status === 'running' || snapshot.status === 'preparation') changeState('pause'); setDetailsOpen(true); }}>Instructions &amp; safety</button>
+          </div>
+          {detailsOpen && <dialog ref={detailsRef} className="workout-preview" aria-labelledby="instruction-title" onClose={() => setDetailsOpen(false)}>
+            <div className="preview-toolbar"><button className="button-secondary" onClick={() => detailsRef.current?.close()}>Close instructions</button></div>
+            <h2 id="instruction-title">Instructions &amp; safety</h2>
+            <p>Your workout is paused. Close this window and press Resume when ready.</p>
+            <p>{safety}</p>
+            {interval?.suggestedReps && <p>Ten reps are a suggestion, not a requirement. Move at a controlled pace, count each side as one rep when alternating, and stop when the interval ends. Never rush to meet a target.</p>}
+            {!inPreparation && <><p>{interval?.guidance}</p>{exercise && interval?.kind !== 'rest' && <><ExerciseIllustration name={exercise.name} /><p><strong>Start:</strong> {exercise.positioning}</p><ol>{exercise.instructions.map(step => <li key={step}>{step}</li>)}</ol><p><strong>Breathing:</strong> {exercise.breathing}</p><p><strong>Form:</strong> Avoid {exercise.mistakes.join(' and ').toLowerCase()}.</p><p><strong>Resistance:</strong> {exercise.resistance}</p>{bandGuidance(exercise.id, bands) && <p><strong>Band:</strong> {bandGuidance(exercise.id, bands)}</p>}<p><strong>Safety:</strong> {exercise.safety}</p></>}</>}
+            {activeAssessment && <p><strong>Optional:</strong> {activeAssessment.instructions} Do not rush or exert maximally.</p>}
+            <button className="button-secondary button-danger" onClick={() => { detailsRef.current?.close(); setDetailsOpen(false); changeState('stop'); }}>Stop workout</button>
+          </dialog>}
         </>}
       </section>
     </>}

@@ -3,7 +3,7 @@ export type ExerciseId =
   | 'sit-to-stands' | 'hip-abductions' | 'leg-extensions' | 'knee-lifts' | 'calf-raises'
   | 'supported-squats' | 'standing-knee-raises' | 'standing-march' | 'standing-side-steps' | 'standing-boxing' | 'standing-jacks' | 'standing-hamstring-curls'
   | 'cross-body-crunches' | 'torso-rotations' | 'side-bends' | 'glute-bridges' | 'bird-dogs'
-  | 'boxing' | 'seated-jacks' | 'power-marching' | 'toe-taps' | 'overhead-reaches'
+  | 'boxing' | 'seated-march-boxing' | 'seated-jacks' | 'power-marching' | 'toe-taps' | 'overhead-reaches'
   | 'cloud-hands' | 'holding-ball' | 'pushing-waves' | 'parting-mane' | 'raising-energy';
 
 export type ExerciseCategory = 'upper-body' | 'lower-body' | 'core' | 'cardio' | 'tai-chi';
@@ -28,31 +28,31 @@ export interface Exercise {
  */
 export const exercises: Record<ExerciseId, Exercise> = {
   'band-curls': {
-    id: 'band-curls', name: 'Seated band curls', category: 'upper-body', equipment: ['stable chair', 'light resistance band'],
+    id: 'band-curls', name: 'Seated band curls', category: 'upper-body', equipment: ['stable chair', 'resistance band'],
     positioning: 'Sit tall with both feet securing the middle of the band; hold an end in each hand beside your hips.',
     instructions: ['Keep elbows near your sides and curl hands toward shoulders.', 'Lower slowly without letting the band snap.'],
     breathing: 'Exhale on the curl; inhale as you lower.',
     mistakes: ['Swinging the torso', 'Pulling wrists backward'],
     safety: 'Check the band for damage and keep it securely under both feet; stop for pain.',
-    coaching: 'Move smoothly through a comfortable range.', resistance: 'Use a light band or hold farther from its ends for less tension.',
+    coaching: 'Move smoothly through a comfortable range.', resistance: 'Choose a compatible band you can control while breathing comfortably; use less tension if needed.',
   },
   'band-chest-press': {
-    id: 'band-chest-press', name: 'Seated band chest press', category: 'upper-body', equipment: ['stable chair', 'light resistance band'],
+    id: 'band-chest-press', name: 'Seated band chest press', category: 'upper-body', equipment: ['stable chair', 'resistance band'],
     positioning: 'Sit tall with the band across your upper back, below the armpits; hold the ends at chest height.',
     instructions: ['Press hands forward without locking elbows.', 'Return slowly until hands are beside your chest.'],
     breathing: 'Exhale as you press; inhale on the return.',
     mistakes: ['Shrugging shoulders', 'Arching the lower back'],
     safety: 'Keep the band away from your neck and face; stop if the shoulders hurt.',
-    coaching: 'Keep feet planted and shoulders relaxed.', resistance: 'Use a light band, or shorten the press range to reduce effort.',
+    coaching: 'Keep feet planted and shoulders relaxed.', resistance: 'Choose a compatible band you can control; use less resistance or shorten the press if needed.',
   },
   'band-rows': {
-    id: 'band-rows', name: 'Seated band rows', category: 'upper-body', equipment: ['stable chair', 'light resistance band'],
+    id: 'band-rows', name: 'Seated band rows', category: 'upper-body', equipment: ['stable chair', 'resistance band'],
     positioning: 'Sit tall with legs comfortably extended and the band looped securely around both feet; hold the ends.',
     instructions: ['Draw elbows back alongside your ribs, gently bringing shoulder blades together.', 'Return hands forward slowly without rounding your back.'],
     breathing: 'Exhale while pulling; inhale while returning.',
     mistakes: ['Leaning far backward', 'Raising shoulders toward ears'],
     safety: 'Keep the band secure around both feet and do not pull toward your face; stop for pain.',
-    coaching: 'Think of sliding elbows toward your back pockets.', resistance: 'Choose a light band and leave enough slack to avoid straining.',
+    coaching: 'Think of sliding elbows toward your back pockets.', resistance: 'Choose a compatible band you can control without straining.',
   },
   'lateral-raises': {
     id: 'lateral-raises', name: 'Seated light lateral raises', category: 'upper-body', equipment: ['stable chair', 'light resistance band (optional)'],
@@ -64,13 +64,13 @@ export const exercises: Record<ExerciseId, Exercise> = {
     coaching: 'Lead gently with elbows and keep your neck relaxed.', resistance: 'Use a light band with plenty of slack, or use empty hands.',
   },
   'band-pull-aparts': {
-    id: 'band-pull-aparts', name: 'Band pull-aparts', category: 'upper-body', equipment: ['stable chair', 'light resistance band'],
+    id: 'band-pull-aparts', name: 'Band pull-aparts', category: 'upper-body', equipment: ['stable chair', 'resistance band'],
     positioning: 'Sit tall holding the band in front of your chest with hands wider than shoulders.',
     instructions: ['With soft elbows, gently draw hands apart across your chest.', 'Return slowly without letting the band snap.'],
     breathing: 'Exhale as you pull apart; inhale as you return.',
     mistakes: ['Shrugging', 'Pulling the band toward the face'],
     safety: 'Inspect the band and keep it below face level; stop for shoulder pain.',
-    coaching: 'Keep ribs stacked over hips.', resistance: 'Use a light band and a wider grip to reduce tension.',
+    coaching: 'Keep ribs stacked over hips.', resistance: 'Choose a compatible band you can control; use a lighter band or wider grip to reduce tension.',
   },
   'sit-to-stands': {
     id: 'sit-to-stands', name: 'Chair sit-to-stands', category: 'lower-body', equipment: ['stable chair', 'stable support if needed'],
@@ -82,13 +82,13 @@ export const exercises: Record<ExerciseId, Exercise> = {
     coaching: 'Keep your weight over your feet and move at your own pace.', resistance: 'Body weight only; use hands or a higher stable seat for assistance.',
   },
   'hip-abductions': {
-    id: 'hip-abductions', name: 'Seated band hip abductions', category: 'lower-body', equipment: ['stable chair', 'light loop band'],
-    positioning: 'Sit tall with feet flat and a light loop band around your thighs above the knees.',
+    id: 'hip-abductions', name: 'Seated band hip abductions', category: 'lower-body', equipment: ['stable chair', 'loop band'],
+    positioning: 'Sit tall with feet flat and a compatible loop band around your thighs above the knees.',
     instructions: ['Gently press knees apart while keeping feet planted.', 'Return slowly to hip width.'],
     breathing: 'Exhale as knees open; inhale on the return.',
     mistakes: ['Rocking the torso', 'Forcing knees too wide'],
     safety: 'Keep the band above the knees, not across the joints; stop for pain.',
-    coaching: 'Use a small controlled opening.', resistance: 'Use a light loop or no band.',
+    coaching: 'Use a small controlled opening.', resistance: 'Choose a compatible loop you can control; use a lighter loop or no band if needed.',
   },
   'leg-extensions': {
     id: 'leg-extensions', name: 'Seated leg extensions', category: 'lower-body', equipment: ['stable chair'],
@@ -233,6 +233,15 @@ export const exercises: Record<ExerciseId, Exercise> = {
     mistakes: ['Locking elbows', 'Punching so hard that the torso rocks'],
     safety: 'Keep punches below shoulder height and stop for shoulder pain.',
     coaching: 'Stay tall and move with control, not force.', resistance: 'No weights; slow the pace to reduce effort.',
+  },
+  'seated-march-boxing': {
+    id: 'seated-march-boxing', name: 'Seated knee raises and punches', category: 'cardio', equipment: ['stable chair'],
+    positioning: 'Sit tall with feet flat, elbows bent and hands loosely in front of your chest.',
+    instructions: ['Lift one knee as you gently punch the opposite hand forward below shoulder height.', 'Lower your foot and return your hand, then alternate sides.'],
+    breathing: 'Exhale softly on each punch and breathe in between.',
+    mistakes: ['Leaning back', 'Locking the elbow or twisting sharply'],
+    safety: 'Keep your hips supported and one foot grounded. If unsteady, march with hands on the chair or punch with both feet down.',
+    coaching: 'Move with control and keep a conversational pace.', resistance: 'No weights; reduce the lift or range as needed.',
   },
   'seated-jacks': {
     id: 'seated-jacks', name: 'Seated low-impact jumping jacks', category: 'cardio', equipment: ['stable chair'],

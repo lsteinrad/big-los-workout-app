@@ -27,6 +27,10 @@ interruptions and completion; background gaps or restored active sessions
 require explicit resumption. IndexedDB stores records and snapshots locally.
 The UI presents the day's prescription without exercise, difficulty or
 interval selection, and gives pause, stop and mute controls throughout.
+New session IDs end in `|v2` so the app can distinguish the revised movement
+plan from older in-progress snapshots. Snapshots without that marker resume
+with their original exercises and warm-up; saved intervals and elapsed time are
+not rewritten. The five-minute phases and interval lengths remain unchanged.
 
 ### Screens and data
 

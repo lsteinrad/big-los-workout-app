@@ -22,6 +22,7 @@ export interface TimelineInterval {
   label?: string;
   exerciseId?: ExerciseId;
   round?: number;
+  suggestedReps?: number;
 }
 
 export interface Session extends ScheduledSession {
@@ -30,7 +31,7 @@ export interface Session extends ScheduledSession {
   timeline: TimelineInterval[];
 }
 
-export const sessionExercises: Record<SessionCode, readonly ExerciseId[]> = {
+const legacyExercises: Record<SessionCode, readonly ExerciseId[]> = {
   A: ['band-curls', 'band-chest-press', 'band-rows', 'lateral-raises', 'band-pull-aparts'],
   B: ['sit-to-stands', 'hip-abductions', 'supported-squats', 'standing-knee-raises', 'calf-raises'],
   C: ['cross-body-crunches', 'torso-rotations', 'side-bends', 'glute-bridges', 'bird-dogs'],
@@ -38,11 +39,18 @@ export const sessionExercises: Record<SessionCode, readonly ExerciseId[]> = {
   E: ['cloud-hands', 'holding-ball', 'pushing-waves', 'parting-mane', 'raising-energy'],
 };
 
+export const sessionExercises: Record<SessionCode, readonly ExerciseId[]> = {
+  ...legacyExercises,
+  A: ['band-curls', 'band-chest-press', 'band-rows', 'band-pull-aparts', 'seated-march-boxing'],
+  B: ['sit-to-stands', 'hip-abductions', 'supported-squats', 'knee-lifts', 'calf-raises'],
+  D: ['power-marching', 'standing-side-steps', 'seated-march-boxing', 'standing-jacks', 'standing-knee-raises'],
+};
+
 const titles: Record<SessionCode, string> = {
   A: 'Seated upper body',
   B: 'Lower body',
   C: 'Core and mat',
-  D: 'Seated cardio',
+  D: 'Chair and supported cardio',
   E: 'Chair Tai Chi recovery',
 };
 
@@ -73,12 +81,19 @@ interface Minute {
   exerciseId?: ExerciseId;
 }
 
-const warmup: readonly Minute[] = [
+const gentleWarmup: readonly Minute[] = [
   { label: 'Relaxed breathing', guidance: 'Sit on a stable, nonslip chair with feet supported; breathe gently. Stop for pain, dizziness, or chest discomfort.' },
   { label: 'Shoulder rolls and arm circles', guidance: 'Roll shoulders slowly, then make small comfortable arm circles. Keep your neck relaxed.' },
   { label: 'Seated marching', guidance: 'Alternate lifting and lowering your feet gently, keeping your torso upright.' },
   { label: 'Gentle torso rotations', guidance: 'With hips steady and feet planted, turn your torso gently from side to side without forcing the movement.' },
   { label: 'Ankle movements and heel raises', guidance: 'Move ankles comfortably, alternating sides, then gently raise and lower both heels while seated.' },
+];
+const activeWarmup: readonly Minute[] = [
+  { label: 'Easy seated march', exerciseId: 'power-marching', guidance: 'Start slowly and gradually add comfortable arm swings. Breathe naturally and stay able to speak in complete sentences.' },
+  { label: 'Seated step jacks', exerciseId: 'seated-jacks', guidance: 'Step out and open your arms at an easy pace. Gradually increase your movement without jumping.' },
+  { label: 'Seated boxing', exerciseId: 'boxing', guidance: 'Alternate controlled punches, below shoulder height. Breathe out gently with each punch.' },
+  { label: 'Supported side steps', exerciseId: 'standing-side-steps', guidance: 'Stand slowly using stable support and step side to side. If standing is unsafe, step feet out and in while seated.' },
+  { label: 'Seated power marching', exerciseId: 'power-marching', guidance: 'Sit slowly and march with arm swings at a comfortable, conversational pace. Slow down whenever needed.' },
 ];
 const finisher: readonly Minute[] = [
   { label: 'Seated marching', guidance: 'Sit tall and alternate lifting your feet at a comfortable pace.' },
@@ -108,22 +123,22 @@ function transition(next: ExerciseId | undefined): string {
 }
 
 /** Return the session for an exact local YYYY-MM-DD label, or undefined outside the program. */
-export function getSessionForDate(date: string): Session | undefined {
+export function getSessionForDate(date: string, version: 'current' | 'legacy' = 'current'): Session | undefined {
   const scheduled = programSchedule.find((item) => item.date === date);
   if (!scheduled) return undefined;
 
-  const ids = sessionExercises[scheduled.code];
+  const ids = (version === 'legacy' ? legacyExercises : sessionExercises)[scheduled.code];
   const timeline: TimelineInterval[] = [];
   let elapsed = 0;
   const add = (kind: TimelineKind, durationSeconds: number, guidance: string, exerciseId?: ExerciseId, round?: number, label?: string) => {
-    timeline.push({ kind, startSeconds: elapsed, durationSeconds, guidance, ...(exerciseId ? { exerciseId } : {}), ...(round ? { round } : {}), ...(label ? { label } : {}) });
+    timeline.push({ kind, startSeconds: elapsed, durationSeconds, guidance, ...(exerciseId ? { exerciseId } : {}), ...(round ? { round } : {}), ...(label ? { label } : {}), ...(kind === 'work' && version === 'current' ? { suggestedReps: 10 } : {}) });
     elapsed += durationSeconds;
   };
   const addMinutes = (kind: TimelineKind, minutes: readonly Minute[]) => {
     for (const minute of minutes) add(kind, 60, minute.guidance, minute.exerciseId, undefined, minute.label);
   };
 
-  addMinutes('warmup', warmup);
+  addMinutes('warmup', version === 'legacy' || scheduled.code === 'E' ? gentleWarmup : activeWarmup);
   if (scheduled.code === 'E') {
     for (let round = 1; round <= 3; round++) {
       for (const id of ids) {

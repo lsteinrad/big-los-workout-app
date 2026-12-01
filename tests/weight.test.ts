@@ -30,8 +30,8 @@ describe('weekly weight tracking', () => {
 
 describe('resistance band guidance', () => {
   it('never guesses from colors and distinguishes verified long and loop bands', () => {
-    expect(bandGuidance('band-curls', null)).toContain('No long band color verified');
-    expect(bandGuidance('hip-abductions', { manufacturer: 'Example', longBand: 'red', loopBand: null })).toContain('No loop band color verified');
+    expect(bandGuidance('band-curls', null)).toContain('No long band color selected');
+    expect(bandGuidance('hip-abductions', { manufacturer: 'Example', longBand: 'red', loopBand: null })).toContain('No loop band color selected');
     expect(bandGuidance('band-curls', { manufacturer: 'Example', longBand: 'red', loopBand: 'green' })).toContain('long band: red');
     expect(bandGuidance('hip-abductions', { manufacturer: 'Example', longBand: 'red', loopBand: 'green' })).toContain('loop band: green');
     expect(bandGuidance('sit-to-stands', null)).toBeNull();

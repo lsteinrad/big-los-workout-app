@@ -17,18 +17,17 @@ test('sit-to-stand shows both the seated start and standing phase', async ({ pag
   await illustration.screenshot({ path: testInfo.outputPath('sit-to-stand.png') });
 });
 
-test('standing cardio shows matching illustrations and safe alternatives', async ({ page }, testInfo) => {
+test('mixed chair and supported cardio shows matching illustrations and safe alternatives', async ({ page }, testInfo) => {
   await page.clock.install({ time: new Date('2026-12-03T12:00:00Z') });
   await page.goto('/');
   await page.getByRole('button', { name: "Start today's workout" }).click();
   await page.getByRole('button', { name: 'Begin preparation' }).click();
   await page.clock.runFor(306_000);
   for (const [index, name] of [
-    'Supported standing march', 'Supported side steps', 'Supported standing boxing',
-    'Supported step jacks', 'Supported standing hamstring curls',
+    'Seated power marching', 'Supported side steps', 'Seated knee raises and punches',
+    'Supported step jacks', 'Supported standing knee raises',
   ].entries()) {
     await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
-    await expect(page.locator('.instruction')).toContainText('standing is unsafe');
     await page.locator('figure').screenshot({ path: testInfo.outputPath(`standing-${index}.png`) });
     if (index < 4) await page.clock.runFor(60_000);
   }
@@ -53,5 +52,6 @@ test('standing finisher retains illustrated guidance and seated alternatives', a
   await page.clock.runFor(1_266_000);
   await expect(page.getByRole('heading', { name: 'Supported standing knee raises' })).toBeVisible();
   await expect(page.locator('figure')).toContainText('hold a stable chair');
-  await expect(page.locator('.instruction')).toContainText('If standing is unsafe, do seated knee lifts');
+  await page.getByRole('button', { name: 'Instructions & safety' }).click();
+  await expect(page.getByRole('dialog')).toContainText('If standing is unsafe, do seated knee lifts');
 });

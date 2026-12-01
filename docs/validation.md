@@ -1,5 +1,20 @@
 # Validation and known risks
 
+## Workout feedback redesign
+
+- The revised program, rep cues, local weight entry, selected band guidance,
+  pause/resume and old-snapshot compatibility were checked in automated unit
+  and desktop/mobile-emulated Chromium tests. A 360-by-640 CSS-pixel viewport
+  was checked at every interval of each workout type, including recovery.
+- The new two-pose animations and reduced-motion behavior were checked in
+  Chromium; screenshots of the workout were inspected. The illustrations are
+  schematic, and some are static. Neither the revised movements nor the
+  animations have been assessed by an exercise professional or clinician.
+- The latest browser tests use simulated time. The prior 30-minute real-time
+  demonstration below predates this redesign; it was not rerun for this version.
+  No physical phone, live voice quality, or personalized heart-rate zone was
+  validated.
+
 ## Checks performed
 
 - Production TypeScript/Vite build succeeded.

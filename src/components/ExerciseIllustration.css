@@ -70,3 +70,12 @@
   font-size: 13px;
   font-weight: 700;
 }
+
+.exercise-illustration__frame--start { animation: exercise-start 4s steps(1, end) infinite; }
+.exercise-illustration__frame--end { animation: exercise-end 4s steps(1, end) infinite; }
+@keyframes exercise-start { 0%, 50% { opacity: 1; } 51%, 100% { opacity: 0; } }
+@keyframes exercise-end { 0%, 50% { opacity: 0; } 51%, 100% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .exercise-illustration__frame { animation: none; }
+  .exercise-illustration__frame--end { opacity: 0; }
+}

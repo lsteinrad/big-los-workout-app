@@ -37,7 +37,8 @@ describe('training program schedule', () => {
   });
 
   it('uses the prescribed minute-by-minute warmup, finisher and cooldown on every applicable date', () => {
-    const warmup = ['Relaxed breathing', 'Shoulder rolls and arm circles', 'Seated marching', 'Gentle torso rotations', 'Ankle movements and heel raises'];
+    const gentleWarmup = ['Relaxed breathing', 'Shoulder rolls and arm circles', 'Seated marching', 'Gentle torso rotations', 'Ankle movements and heel raises'];
+    const activeWarmup = ['Easy seated march', 'Seated step jacks', 'Seated boxing', 'Supported side steps', 'Seated power marching'];
     const finisher = ['Seated marching', 'Supported standing knee raises', 'Supported standing boxing', 'Supported step jacks', 'Gentle seated marching'];
     const cooldown = ['Seated hamstring stretch', 'Seated chest stretch', 'Shoulder stretch', 'Seated calf stretch', 'Relaxed breathing'];
     const mobility = ['Ankle circles', 'Knee rocks', 'Alternating heel slides', 'Pelvic tilts', 'Glute squeezes'];
@@ -49,7 +50,7 @@ describe('training program schedule', () => {
         expect(intervals.map((interval) => interval.durationSeconds)).toEqual([60, 60, 60, 60, 60]);
         expect(intervals.map((interval) => interval.startSeconds)).toEqual(labels.map((_, index) => start + index * 60));
       };
-      checkMinutes('warmup', warmup, 0);
+      checkMinutes('warmup', day.code === 'E' ? gentleWarmup : activeWarmup, 0);
       checkMinutes('cooldown', cooldown, 1500);
       if (day.code === 'E') {
         checkMinutes('mobility', mobility, 1200);
@@ -119,11 +120,7 @@ describe('training program schedule', () => {
     expect(exercises['bird-dogs'].safety).toMatch(/seated/);
   });
 
-  it('categorizes each exercise and uses a light band or empty hands for lateral raises', () => {
-    const categories = { A: 'upper-body', B: 'lower-body', C: 'core', D: 'cardio', E: 'tai-chi' } as const;
-    for (const code of Object.keys(categories) as (keyof typeof categories)[]) {
-      for (const id of sessionExercises[code]) expect(exercises[id].category).toBe(categories[code]);
-    }
+  it('keeps light band or empty hand guidance for lateral raises', () => {
     const raises = exercises['lateral-raises'];
     expect(raises.equipment.join(' ')).toMatch(/light resistance band/i);
     expect(raises.positioning).toMatch(/under both feet/i);
@@ -133,9 +130,9 @@ describe('training program schedule', () => {
 
   it('uses supported standing movements without changing the seated assessment intervals', () => {
     expect(sessionExercises.B).toContain('supported-squats');
-    expect(sessionExercises.B).toContain('standing-knee-raises');
-    expect(sessionExercises.D).toEqual(['standing-march', 'standing-side-steps', 'standing-boxing', 'standing-jacks', 'standing-hamstring-curls']);
-    for (const id of [...sessionExercises.D, 'supported-squats'] as const) {
+    expect(sessionExercises.B).toContain('knee-lifts');
+    expect(sessionExercises.D).toEqual(['power-marching', 'standing-side-steps', 'seated-march-boxing', 'standing-jacks', 'standing-knee-raises']);
+    for (const id of ['standing-side-steps', 'standing-jacks', 'standing-knee-raises', 'supported-squats'] as const) {
       expect(exercises[id].safety).toMatch(/support|standing/i);
       expect(exercises[id].safety).toMatch(/seat|sit/i);
     }
@@ -149,5 +146,16 @@ describe('training program schedule', () => {
         label: 'Seated marching', durationSeconds: 60,
       });
     }
+  });
+
+  it('retains the original movements for older snapshots and assigns optional reps only to new work intervals', () => {
+    const current = getSessionForDate('2026-12-01')!;
+    const legacy = getSessionForDate('2026-12-01', 'legacy')!;
+    expect(current.exerciseIds).toContain('seated-march-boxing');
+    expect(legacy.exerciseIds).toContain('lateral-raises');
+    expect(legacy.timeline[0].label).toBe('Relaxed breathing');
+    expect(current.timeline.filter(interval => interval.kind === 'work').every(interval => interval.suggestedReps === 10)).toBe(true);
+    expect(legacy.timeline.every(interval => interval.suggestedReps === undefined)).toBe(true);
+    expect(current.timeline.map(interval => interval.durationSeconds)).toEqual(legacy.timeline.map(interval => interval.durationSeconds));
   });
 });

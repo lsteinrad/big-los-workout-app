@@ -11,7 +11,7 @@ test('previews today and any calendar day without starting a workout', async ({ 
   await expect(preview).toBeVisible();
   await expect(page.getByRole('button', { name: 'Close workout preview' })).toBeFocused();
   await expect(preview).toContainText('Seated upper body');
-  await expect(preview).toContainText('light resistance band');
+  await expect(preview).toContainText('resistance band');
   await expect(preview).toContainText('Primary circuit · 15 minutes');
   await expect(preview).toContainText('30 seconds movement / 30 seconds recovery');
   await expect(preview).toContainText('Seated band curls');

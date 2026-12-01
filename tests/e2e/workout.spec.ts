@@ -23,7 +23,7 @@ test('preparation, interval, pause, refresh interruption, resume, stop and histo
   await start(page);
   await expect(page.getByLabel('Time remaining')).toHaveText('0:05');
   await page.clock.runFor(6000);
-  await expect(page.getByRole('heading', { name: 'Relaxed breathing' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Easy seated march' })).toBeVisible();
   await expect(page.getByRole('progressbar', { name: 'Workout progress' })).toHaveAttribute('aria-valuenow', '1');
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
   const paused = await page.getByRole('progressbar').getAttribute('aria-valuenow');
@@ -149,8 +149,8 @@ test('visual cues work without speech APIs', async ({ page }) => {
   await open(page);
   await start(page);
   await page.clock.runFor(6000);
-  await expect(page.getByRole('heading', { name: 'Relaxed breathing' })).toBeVisible();
-  await expect(page.locator('[aria-live="polite"]')).toContainText('breathe gently');
+  await expect(page.getByRole('heading', { name: 'Easy seated march' })).toBeVisible();
+  await expect(page.locator('[aria-live="polite"]')).toContainText('Alternate lifting');
   await page.getByRole('button', { name: 'Mute', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Unmute' })).toBeVisible();
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
@@ -166,8 +166,8 @@ test('workout remains usable if speech synthesis throws', async ({ page }) => {
   await open(page);
   await start(page);
   await page.clock.runFor(6000);
-  await expect(page.getByRole('heading', { name: 'Relaxed breathing' })).toBeVisible();
-  await expect(page.locator('[aria-live="polite"]')).toContainText('breathe gently');
+  await expect(page.getByRole('heading', { name: 'Easy seated march' })).toBeVisible();
+  await expect(page.locator('[aria-live="polite"]')).toContainText('Alternate lifting');
 });
 
 test('pre-program demonstration is not saved', async ({ page }) => {
@@ -193,7 +193,7 @@ test('installed service worker serves a refresh offline', async ({ page, context
   await expect(page.getByRole('button', { name: "Start today's workout" })).toBeEnabled();
   await start(page);
   await page.clock.runFor(6000);
-  await expect(page.getByRole('heading', { name: 'Relaxed breathing' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Easy seated march' })).toBeVisible();
   await page.getByRole('button', { name: 'Stop workout' }).click();
   await expect(page.getByText('Saved on this device.')).toBeVisible();
 });
@@ -224,9 +224,11 @@ test('first exercise displays matching written and illustrated form', async ({ p
   await start(page);
   await page.clock.runFor(306_000);
   await expect(page.getByRole('heading', { name: 'Seated band curls' })).toBeVisible();
-  await expect(page.getByText('Exhale on the curl; inhale as you lower.')).toBeVisible();
-  await expect(page.locator('figure').getByText(/Seated curl: band under both feet/)).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('exercise.png'), fullPage: true });
+  await expect(page.locator('figure')).toContainText('Animated start and movement positions');
+  await page.getByRole('button', { name: 'Instructions & safety' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Exhale on the curl; inhale as you lower.');
+  await expect(page.getByRole('dialog')).toContainText('Seated curl: band under both feet');
 });
 
 test('a workout does not carry into the next scheduled day', async ({ page }) => {
