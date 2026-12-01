@@ -3,12 +3,16 @@ import ExerciseIllustration from './components/ExerciseIllustration';
 import { AssessmentCapture, AssessmentReport } from './components/Assessment';
 import { PlatformSafetyConfiguration as PlatformConfigurationForm } from './components/PlatformSafetyConfiguration';
 import { equipmentForSession, WorkoutPreview } from './components/WorkoutPreview';
+import { BandConfiguration as BandConfigurationForm } from './components/BandConfiguration';
+import { WeeklyWeighIn, WeightTracker } from './components/WeightTracker';
 import { compareAssessments, measurementsForDate } from './assessment';
+import { bandGuidance } from './bands';
 import { Coach } from './coaching';
 import { weekdayReminderCalendar } from './reminders';
+import { weightRecordedThisWeek } from './weight';
 import {
   createWorkout, getProgress, interrupt, openWorkoutStorage, pause, resume, stop, tick, validateBackup,
-  type MetricRecord, type PlatformSafetyConfiguration, type SessionRecord, type WorkoutSnapshot, type WorkoutStorage,
+  type BandConfiguration, type MetricRecord, type PlatformSafetyConfiguration, type SessionRecord, type WorkoutSnapshot, type WorkoutStorage,
 } from './engine';
 import { exercises, getSessionForDate, programSchedule } from './program';
 
@@ -41,6 +45,8 @@ function App() {
   const [metrics, setMetrics] = useState<MetricRecord[]>([]);
   const [platformConfiguration, setPlatformConfiguration] = useState<PlatformSafetyConfiguration | null>(null);
   const [platformFormVersion, setPlatformFormVersion] = useState(0);
+  const [bands, setBands] = useState<BandConfiguration | null>(null);
+  const [bandFormVersion, setBandFormVersion] = useState(0);
   const [snapshot, setSnapshot] = useState<WorkoutSnapshot | null>(null);
   const stateRef = useRef<WorkoutSnapshot | null>(null);
   const [demo, setDemo] = useState(false);
@@ -57,11 +63,16 @@ function App() {
   const [starting, setStarting] = useState(false);
   const [todayPreview, setTodayPreview] = useState(false);
   const [calendarPreviewDate, setCalendarPreviewDate] = useState<string | null>(null);
+  const reviewRef = useRef<HTMLElement>(null);
   const coach = useRef(new Coach(() => setAudioUnavailable(true)));
   const queue = useRef<Promise<void>>(Promise.resolve());
   const lastSave = useRef(0);
   const lastCue = useRef('');
   const fiveCue = useRef('');
+
+  useEffect(() => {
+    if (review) reviewRef.current?.scrollIntoView({ block: 'start' });
+  }, [review]);
 
   const refresh = useCallback(async (storage: WorkoutStorage) => {
     const [sessions, measurements] = await Promise.all([storage.listSessions(), storage.listMetrics()]);
@@ -75,8 +86,8 @@ function App() {
     void (async () => {
       try {
         storage = await openWorkoutStorage();
-        let [sessions, measurements, previous, platform] = await Promise.all([
-          storage.listSessions(), storage.listMetrics(), storage.loadSnapshot(), storage.loadPlatformSafetyConfiguration(),
+        let [sessions, measurements, previous, platform, savedBands] = await Promise.all([
+          storage.listSessions(), storage.listMetrics(), storage.loadSnapshot(), storage.loadPlatformSafetyConfiguration(), storage.loadBandConfiguration(),
         ]);
         if (previous && !['complete', 'stopped'].includes(previous.status) && recordDate(previous.sessionId) < localDate()) {
           previous = stop(previous, Date.now());
@@ -89,6 +100,7 @@ function App() {
         setRecords(sessions);
         setMetrics(measurements);
         setPlatformConfiguration(platform);
+        setBands(savedBands);
         if (previous && !['complete', 'stopped'].includes(previous.status)) {
           stateRef.current = previous;
           setSnapshot(previous);
@@ -171,14 +183,15 @@ function App() {
       lastCue.current = key;
       const next = currentSession.timeline[progress.intervalIndex + 1];
       const prefix = interval.round ? `Round ${interval.round}. ` : '';
-      coach.current.say(`${prefix}${interval.kind}. ${interval.kind === 'rest' ? interval.guidance : exercise ? `${exercise.name}. ${exercise.positioning} ${exercise.instructions.join(' ')} ${exercise.breathing}` : `${interval.label ?? ''}. ${interval.guidance}`}${activeAssessment ? ' You may count this interval if you wish. Do not rush.' : ''}${next && interval.kind === 'rest' ? ` Next: ${next.exerciseId ? exercises[next.exerciseId].name : next.label ?? next.kind}.` : ''}`);
+      const bandCue = exercise && interval.kind !== 'rest' ? bandGuidance(exercise.id, bands) : null;
+      coach.current.say(`${prefix}${interval.kind}. ${interval.kind === 'rest' ? interval.guidance : exercise ? `${exercise.name}. ${bandCue ?? ''} ${exercise.positioning} ${exercise.instructions.join(' ')} ${exercise.breathing}` : `${interval.label ?? ''}. ${interval.guidance}`}${activeAssessment ? ' You may count this interval if you wish. Do not rush.' : ''}${next && interval.kind === 'rest' ? ` Next: ${next.exerciseId ? exercises[next.exerciseId].name : next.label ?? next.kind}.` : ''}`);
     }
     if (progress.intervalRemainingMs <= 5000 && fiveCue.current !== key) {
       fiveCue.current = key;
       coach.current.beep();
       coach.current.say('Five seconds remaining.');
     }
-  }, [snapshot, progress?.intervalIndex, progress?.intervalRemainingMs, currentSession, interval, exercise, activeAssessment]);
+  }, [snapshot, progress?.intervalIndex, progress?.intervalRemainingMs, currentSession, interval, exercise, activeAssessment, bands]);
 
   const completeDates = new Set(records.filter(r => r.status === 'complete').map(r => recordDate(r.id)));
   const incompleteDates = new Set(records.filter(r => r.status === 'stopped').map(r => recordDate(r.id)));
@@ -199,6 +212,7 @@ function App() {
   const hasCompleted = completeDates.has(today) || Boolean(snapshot && !demo && snapshot.status === 'complete' && recordDate(snapshot.sessionId) === today);
   const target = before ? getSessionForDate(START) : prescribed;
   const targetEquipment = target ? equipmentForSession(target) : [];
+  const targetBandNotes = target ? [...new Set(target.exerciseIds.map(id => bandGuidance(id, bands)).filter((note): note is string => note !== null))] : [];
   const calendarPreview = calendarPreviewDate ? getSessionForDate(calendarPreviewDate) : undefined;
   const tomorrowDate = (() => { const d = new Date(); d.setDate(d.getDate() + 1); return localDate(d); })();
   const tomorrow = getSessionForDate(tomorrowDate);
@@ -276,6 +290,8 @@ function App() {
       await refresh(db);
       setPlatformConfiguration(await db.loadPlatformSafetyConfiguration());
       setPlatformFormVersion(version => version + 1);
+      setBands(await db.loadBandConfiguration());
+      setBandFormVersion(version => version + 1);
       const restored = await db.loadSnapshot();
       stateRef.current = restored && !['complete', 'stopped'].includes(restored.status) ? restored : null;
       setSnapshot(stateRef.current);
@@ -323,7 +339,7 @@ function App() {
           <div className="actions"><button className="button-secondary" aria-expanded={todayPreview} aria-controls={todayPreview ? 'workout-preview' : undefined} onClick={() => setTodayPreview(value => !value)}>{before ? 'Preview December 1 workout' : "Preview today's workout"}</button></div>
         </>}
       </section>
-      {todayPreview && target && <WorkoutPreview session={target} onClose={() => setTodayPreview(false)} />}
+      {todayPreview && target && <WorkoutPreview session={target} bands={bands} onClose={() => setTodayPreview(false)} />}
       <section className="card section" aria-labelledby="reminder-title">
         <h2 id="reminder-title">Weekday workout reminders</h2>
         <p>Get a 9:30 a.m. reminder for the 10 a.m. workout, Monday through Friday from December 1, 2026 through January 1, 2027, in your calendar's local time.</p>
@@ -334,10 +350,19 @@ function App() {
         }}>Download weekday calendar reminders</button>
       </section>
       <p className="notice">{safety}</p>
-      {review && <section className="card section" aria-labelledby="ready-title">
+      {review && <section ref={reviewRef} className="card section" aria-labelledby="ready-title">
         <h2 id="ready-title">Before you begin</h2>
+        {!before && !weightRecordedThisWeek(metrics, new Date()) && db && <WeeklyWeighIn onSave={async value => {
+          await db.saveMetric({ id: uid(), recordedAt: Date.now(), kind: 'Body weight', value, unit: 'lb' });
+          await refresh(db);
+        }} />}
         <p>{safety}</p><p>Use a stable weight-rated chair without wheels, clear your space, and inspect bands for damage. Change positions slowly. The vibration platform is unavailable: manufacturer limits and clearance have not been verified.</p>
         <p><strong>Equipment:</strong> {targetEquipment.join(', ')}. A five-second preparation follows; it is not part of your 30 minutes.</p>
+        {targetBandNotes.map(note => <p key={note}><strong>Band:</strong> {note}</p>)}
+        {db && targetBandNotes.length > 0 && <details><summary>Set up verified band colors</summary>
+          <BandConfigurationForm key={bandFormVersion} initial={bands} onSave={async value => { await db.saveBandConfiguration(value); setBands(value); }}
+            onClear={async () => { await db.clearBandConfiguration(); setBands(null); setBandFormVersion(version => version + 1); }} />
+        </details>}
         {!before && measurementsForDate(today).map(item => <p key={item.kind}>Optional: {item.instructions} Do not rush or exert maximally; record it after the workout.</p>)}
         <div className="actions"><button className="button-primary" disabled={starting} onClick={() => void begin()}>Begin preparation</button><button className="button-secondary" onClick={() => setReview(false)}>Not now</button></div>
       </section>}
@@ -370,7 +395,7 @@ function App() {
               {snapshot.status === 'interrupted' && <p className="notice" role="status">Workout paused because the app was inactive or reopened. No unobserved time was counted. Resume when ready.</p>}
               {snapshot.status === 'paused' && <p role="status">Paused. Your timer is not running.</p>}
               <div className="instruction" aria-live="polite">
-                {snapshot.status === 'preparation' || snapshot.resumePhase === 'preparation' ? 'Settle into a stable position and get ready.' : <><p>{interval?.guidance}</p>{exercise && interval?.kind !== 'rest' && <><p><strong>Start:</strong> {exercise.positioning}</p><ol>{exercise.instructions.map(step => <li key={step}>{step}</li>)}</ol><p><strong>Breathing:</strong> {exercise.breathing}</p><p><strong>Form:</strong> Avoid {exercise.mistakes.join(' and ').toLowerCase()}.</p><p><strong>Resistance:</strong> {exercise.resistance}</p><p><strong>Safety:</strong> {exercise.safety}</p></>}</>}
+                {snapshot.status === 'preparation' || snapshot.resumePhase === 'preparation' ? 'Settle into a stable position and get ready.' : <><p>{interval?.guidance}</p>{exercise && interval?.kind !== 'rest' && <><p><strong>Start:</strong> {exercise.positioning}</p><ol>{exercise.instructions.map(step => <li key={step}>{step}</li>)}</ol><p><strong>Breathing:</strong> {exercise.breathing}</p><p><strong>Form:</strong> Avoid {exercise.mistakes.join(' and ').toLowerCase()}.</p><p><strong>Resistance:</strong> {exercise.resistance}</p>{bandGuidance(exercise.id, bands) && <p><strong>Band:</strong> {bandGuidance(exercise.id, bands)}</p>}<p><strong>Safety:</strong> {exercise.safety}</p></>}</>}
                 {snapshot.status === 'running' && activeAssessment && <p><strong>Optional:</strong> {activeAssessment.instructions} Do not rush or exert maximally.</p>}
               </div>
               <p className="muted">Next: {(() => { const next = currentSession.timeline[progress.intervalIndex + 1]; return !next ? 'Completion' : next.kind === 'rest' ? 'Recovery' : next.exerciseId ? exercises[next.exerciseId].name : next.label ?? next.kind; })()}</p>
@@ -388,10 +413,15 @@ function App() {
           const status = completeDates.has(day.date) ? 'Done' : incompleteDates.has(day.date) ? 'Incomplete' : day.date < today ? 'Missed' : day.date === today ? 'Today' : 'Upcoming';
           return <button type="button" key={day.date} className={`day ${completeDates.has(day.date) ? 'completed' : incompleteDates.has(day.date) ? 'incomplete' : day.date < today ? 'missed' : 'upcoming'} ${day.date === today ? 'current' : ''} ${day.code === 'E' ? 'recovery' : ''}`} aria-label={`${day.date}: ${day.title}, ${status}`} aria-expanded={calendarPreviewDate === day.date} aria-controls={calendarPreviewDate === day.date ? 'workout-preview' : undefined} onClick={() => setCalendarPreviewDate(current => current === day.date ? null : day.date)}><strong>{day.date.slice(5)}</strong><br />{status}</button>;
         })}</div>
-        {calendarPreview && <WorkoutPreview session={calendarPreview} onClose={() => setCalendarPreviewDate(null)} />}
+        {calendarPreview && <WorkoutPreview session={calendarPreview} bands={bands} onClose={() => setCalendarPreviewDate(null)} />}
       </div>
       <div className="section"><h2>Weekly completion</h2><div className="grid">{[0, 1, 2, 3].map(week => { const days = programSchedule.slice(week * 7, week * 7 + 7); return <div className="card" key={week}><span className="eyebrow">Week {week + 1}</span><br /><strong>{days.filter(day => completeDates.has(day.date)).length} / 7</strong></div>; })}</div></div>
       <div className="section"><h2>Session history</h2><div className="table-wrap"><table><thead><tr><th>Scheduled</th><th>Workout</th><th>Status</th><th>Started / ended</th><th>Active time</th><th>Exercise intervals</th></tr></thead><tbody>{records.slice().sort((a, b) => b.createdAt - a.createdAt).map(r => { const session = getSessionForDate(recordDate(r.id)); const completed = session?.timeline.slice(0, r.intervalIndex).filter(i => i.kind === 'work' || i.kind === 'tai-chi').length ?? 0; return <tr key={r.id}><td>{recordDate(r.id)}</td><td>{session?.title ?? 'Unknown'}</td><td>{r.status === 'complete' ? 'Complete' : 'Incomplete'}</td><td>{r.startedAt === null ? 'Not started' : new Date(r.startedAt).toLocaleString()}<br />{new Date(r.endedAt).toLocaleString()}</td><td>{formatTime(r.activeMs)}</td><td>{completed} / 15</td></tr>; })}</tbody></table></div>{records.length === 0 && <p className="muted">No sessions recorded yet.</p>}</div>
+      <WeightTracker metrics={metrics} />
+      {db && <details className="section card"><summary>Resistance band guidance</summary>
+        <BandConfigurationForm key={bandFormVersion} initial={bands} onSave={async value => { await db.saveBandConfiguration(value); setBands(value); }}
+          onClear={async () => { await db.clearBandConfiguration(); setBands(null); setBandFormVersion(version => version + 1); }} />
+      </details>}
       <div className="section card"><h2>Optional measurements</h2><p className="muted">Measurements never block a workout. Use the same timing, form and resistance for comparisons; do not exert maximally. Baseline: upper body Dec 1, lower body Dec 2, seated marching Dec 3. Reassess Dec 29 and 30.</p>
         <label htmlFor="metric">Measurement</label><select id="metric" value={metricKind} onChange={e => setMetricKind(e.target.value)}>{['Body weight', 'Waist', 'Resting heart rate', '30-second chair sit-to-stands', '30-second band curls', '60-second seated marching', 'Energy'].map(x => <option key={x}>{x}</option>)}</select>
         <label htmlFor="metric-value">Value</label><input id="metric-value" inputMode="decimal" value={metricValue} onChange={e => setMetricValue(e.target.value)} />

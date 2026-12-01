@@ -12,7 +12,7 @@
   baseline/reassessment prompts use existing intervals; the final report
   compares self-reported values only when the relevant notes match.
 - Optional manufacturer, model, capacity, manual details and user attestations
-  are stored locally and included in version 2 JSON backups. They never
+  are stored locally and included in version 2 or later JSON backups. They never
   enable the vibration platform.
 - The static build contains a generated service worker and install manifest.
   Windows launch and Cloudflare Pages instructions are in the README.

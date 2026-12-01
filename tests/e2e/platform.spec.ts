@@ -33,7 +33,7 @@ test('platform details persist, survive legacy restore, and never enable use', a
   const download = await downloadPromise;
   const data = await (await download.createReadStream()).toArray();
   const backup = JSON.parse(Buffer.concat(data).toString('utf8'));
-  expect(backup.version).toBe(2);
+  expect(backup.version).toBe(3);
   expect(backup.platformSafetyConfiguration).toMatchObject({ manufacturer: 'Example maker', userWeight: 120, ratedCapacity: 100 });
   await page.getByRole('button', { name: 'Delete saved configuration' }).click();
   await expect(page.getByLabel('Manufacturer', { exact: true })).toHaveValue('');

@@ -5,7 +5,7 @@ import { PlatformSafetyConfiguration } from "../src/components/PlatformSafetyCon
 import {
   createWorkout, getProgress, interrupt, openWorkoutStorage, pause, restoreSnapshot,
   resume, stop, tick, toSessionRecord, validateBackup, validateSnapshot,
-  validatePlatformSafetyConfiguration, WorkoutStorageError,
+  validateBandConfiguration, validatePlatformSafetyConfiguration, WorkoutStorageError,
 } from "../src/engine";
 
 const intervals = [{ id: "first", seconds: 2 }, { id: "second", seconds: 3 }];
@@ -348,7 +348,7 @@ describe("explicit local IndexedDB storage contract", () => {
     await storage.saveProgress(finished());
     const backup = await storage.exportBackup(20_000);
     for (const invalid of [
-      "{bad", { ...backup, version: 3 }, { ...backup, sessions: [...backup.sessions, ...backup.sessions] },
+      "{bad", { ...backup, version: 4 }, { ...backup, sessions: [...backup.sessions, ...backup.sessions] },
       { ...backup, snapshot: { ...running(), activeMs: 20_000 } },
       { ...backup, sessions: [{ ...backup.sessions[0], totalMs: 1 }] },
       { ...backup, metrics: [{ id: "bad", value: NaN }] },
@@ -387,12 +387,12 @@ describe("explicit local IndexedDB storage contract", () => {
         reopened.close();
       });
 
-      it("round-trips v2 configuration and retains it for legacy v1 imports", async () => {
+      it("round-trips configuration and retains it for legacy v1 imports", async () => {
         const storage = await openWorkoutStorage({ indexedDB: memoryIndexedDB().factory });
         await storage.saveProgress(finished());
         await storage.savePlatformSafetyConfiguration(platform);
         const backup = await storage.exportBackup(20_000);
-        expect(backup.version).toBe(2);
+        expect(backup.version).toBe(3);
         expect(validateBackup(JSON.stringify(backup)).platformSafetyConfiguration).toEqual(platform);
         await storage.clearPlatformSafetyConfiguration();
         await storage.restoreBackup(JSON.stringify(backup), "replace");
@@ -406,6 +406,29 @@ describe("explicit local IndexedDB storage contract", () => {
         expect(await storage.loadPlatformSafetyConfiguration()).toEqual(platform);
         await storage.restoreBackup({ ...backup, platformSafetyConfiguration: null }, "merge");
         expect(await storage.loadPlatformSafetyConfiguration()).toBeNull();
+        storage.close();
+      });
+
+      it("persists verified band colors and preserves them when restoring older backups", async () => {
+        const storage = await openWorkoutStorage({ indexedDB: memoryIndexedDB().factory });
+        const bands = { manufacturer: "Example", longBand: "yellow" as const, loopBand: null };
+        await storage.saveBandConfiguration(bands);
+        const backup = await storage.exportBackup(20_000);
+        expect(backup.bandConfiguration).toEqual(bands);
+        expect(validateBackup(JSON.stringify(backup)).bandConfiguration).toEqual(bands);
+        for (const invalid of [
+          { ...bands, manufacturer: '' }, { ...bands, longBand: 'purple' },
+          { ...bands, longBand: null }, { ...bands, loopBand: undefined },
+        ]) expect(() => validateBandConfiguration(invalid)).toThrow();
+        await expect(storage.restoreBackup({ ...backup, bandConfiguration: undefined })).rejects.toMatchObject({ operation: 'restoreBackup' });
+        await storage.clearBandConfiguration();
+        await storage.restoreBackup(backup);
+        expect(await storage.loadBandConfiguration()).toEqual(bands);
+        const { bandConfiguration: _ignored, ...legacy } = backup;
+        await storage.restoreBackup({ ...legacy, version: 2 });
+        expect(await storage.loadBandConfiguration()).toEqual(bands);
+        await storage.restoreBackup({ ...backup, bandConfiguration: null });
+        expect(await storage.loadBandConfiguration()).toBeNull();
         storage.close();
       });
 

@@ -26,14 +26,35 @@ export interface PlatformSafetyConfiguration {
   clinicianClearance: boolean;
 }
 
+export const BAND_COLORS = ["green", "red", "blue", "yellow", "black"] as const;
+export type BandColor = typeof BAND_COLORS[number];
+export interface BandConfiguration {
+  manufacturer: string;
+  longBand: BandColor | null;
+  loopBand: BandColor | null;
+}
+
+export function validateBandConfiguration(value: unknown): BandConfiguration {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new TypeError("Invalid band configuration");
+  const item = value as BandConfiguration;
+  const isColor = (color: unknown): color is BandColor | null =>
+    color === null || (typeof color === "string" && BAND_COLORS.some(candidate => candidate === color));
+  if (typeof item.manufacturer !== "string" || !item.manufacturer.trim() || item.manufacturer.length > 200 ||
+      !isColor(item.longBand) || !isColor(item.loopBand) || (!item.longBand && !item.loopBand)) {
+    throw new TypeError("Invalid band configuration fields");
+  }
+  return { manufacturer: item.manufacturer.trim(), longBand: item.longBand, loopBand: item.loopBand };
+}
+
 export interface WorkoutBackup {
   format: "workout-backup";
-  version: 2;
+  version: 3;
   exportedAt: number;
   sessions: SessionRecord[];
   snapshot: WorkoutSnapshot | null;
   metrics: MetricRecord[];
   platformSafetyConfiguration: PlatformSafetyConfiguration | null;
+  bandConfiguration: BandConfiguration | null;
 }
 
 export function validatePlatformSafetyConfiguration(value: unknown): PlatformSafetyConfiguration {
@@ -93,7 +114,7 @@ function validateMetric(value: unknown): MetricRecord {
 export function validateBackup(input: unknown): WorkoutBackup {
   const value = typeof input === "string" ? JSON.parse(input) : input;
   if (!value || typeof value !== "object" || value.format !== "workout-backup" ||
-      (value.version !== 1 && value.version !== 2) ||
+      (value.version !== 1 && value.version !== 2 && value.version !== 3) ||
       !Number.isSafeInteger(value.exportedAt) || value.exportedAt < 0 ||
       !Array.isArray(value.sessions) || !Array.isArray(value.metrics)) {
     throw new TypeError("Invalid or unsupported workout backup");
@@ -106,11 +127,13 @@ export function validateBackup(input: unknown): WorkoutBackup {
     }
   }
   return {
-    format: "workout-backup", version: 2, exportedAt: value.exportedAt,
+    format: "workout-backup", version: 3, exportedAt: value.exportedAt,
     sessions, metrics,
     snapshot: value.snapshot === null ? null : validateSnapshot(value.snapshot),
     platformSafetyConfiguration: value.version === 1 || value.platformSafetyConfiguration === null
       ? null : validatePlatformSafetyConfiguration(value.platformSafetyConfiguration),
+    bandConfiguration: value.version < 3 || value.bandConfiguration === null
+      ? null : validateBandConfiguration(value.bandConfiguration),
   };
 }
 
@@ -134,6 +157,9 @@ export interface WorkoutStorage {
   savePlatformSafetyConfiguration(configuration: PlatformSafetyConfiguration): Promise<void>;
   loadPlatformSafetyConfiguration(): Promise<PlatformSafetyConfiguration | null>;
   clearPlatformSafetyConfiguration(): Promise<void>;
+  saveBandConfiguration(configuration: BandConfiguration): Promise<void>;
+  loadBandConfiguration(): Promise<BandConfiguration | null>;
+  clearBandConfiguration(): Promise<void>;
   exportBackup(now: number): Promise<WorkoutBackup>;
   /** Merge overwrites colliding ids and the current snapshot; replace clears all stores. */
   restoreBackup(backup: unknown, mode?: "merge" | "replace"): Promise<void>;
@@ -268,21 +294,31 @@ export async function openWorkoutStorage(options: {
     clearPlatformSafetyConfiguration: () => remove(
       "clearPlatformSafetyConfiguration", "snapshot", "platformSafetyConfiguration",
     ),
+    saveBandConfiguration: configuration => put(
+      "saveBandConfiguration", "snapshot", () => validateBandConfiguration(configuration), "bandConfiguration",
+    ),
+    loadBandConfiguration: () => read(
+      "loadBandConfiguration", "snapshot", "bandConfiguration",
+      value => value === undefined ? null : validateBandConfiguration(value),
+    ),
+    clearBandConfiguration: () => remove("clearBandConfiguration", "snapshot", "bandConfiguration"),
     exportBackup: (now) => execute("exportBackup", async () => {
       if (!Number.isSafeInteger(now) || now < 0) throw new TypeError("Invalid export timestamp");
       const backup: WorkoutBackup = {
-        format: "workout-backup", version: 2, exportedAt: now,
-        sessions: [], snapshot: null, metrics: [], platformSafetyConfiguration: null,
+        format: "workout-backup", version: 3, exportedAt: now,
+        sessions: [], snapshot: null, metrics: [], platformSafetyConfiguration: null, bandConfiguration: null,
       };
       await transaction<void>(STORES, "readonly", (store) => {
         const sessions = store("sessions").getAll();
         const snapshot = store("snapshot").get("current");
         const metrics = store("metrics").getAll();
         const platform = store("snapshot").get("platformSafetyConfiguration");
+        const band = store("snapshot").get("bandConfiguration");
         sessions.onsuccess = () => { backup.sessions = sessions.result; };
         snapshot.onsuccess = () => { backup.snapshot = snapshot.result ?? null; };
         metrics.onsuccess = () => { backup.metrics = metrics.result; };
         platform.onsuccess = () => { backup.platformSafetyConfiguration = platform.result ?? null; };
+        band.onsuccess = () => { backup.bandConfiguration = band.result ?? null; };
       });
       return validateBackup(backup);
     }),
@@ -300,11 +336,15 @@ export async function openWorkoutStorage(options: {
         for (const metric of backup.metrics) store("metrics").put(metric);
         if (backup.snapshot) store("snapshot").put(restoreSnapshot(backup.snapshot), "current");
         else store("snapshot").delete("current");
-        if ((parsed as { version: number }).version === 2) {
+        if ((parsed as { version: number }).version >= 2) {
           if (backup.platformSafetyConfiguration) {
             store("snapshot").put(backup.platformSafetyConfiguration, "platformSafetyConfiguration");
           } else {
             store("snapshot").delete("platformSafetyConfiguration");
+          }
+          if ((parsed as { version: number }).version >= 3) {
+            if (backup.bandConfiguration) store("snapshot").put(backup.bandConfiguration, "bandConfiguration");
+            else store("snapshot").delete("bandConfiguration");
           }
         }
       });

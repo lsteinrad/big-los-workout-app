@@ -71,6 +71,14 @@ Calendar import and background delivery depend on the phone and calendar app;
 the browser app itself cannot guarantee notifications while closed.
 
 Optional measurements can be recorded in Progress and never block exercise.
+Before the first workout of each local Monday-to-Sunday week, an optional
+weigh-in appears until a weight is recorded that week. Progress tracks recorded
+weights against the 270 lb goal. Entries without an identifiable lb or kg unit
+are not used in that tracker.
+Band colors vary by manufacturer. In the pre-workout review or Progress,
+identify the manufacturer and verify the lightest compatible long and/or
+loop band colors from its guidance; unverified types do not receive a color
+recommendation. This is a one-time setup, not medical clearance.
 Use the same form, timing and resistance for any comparison; do not exert
 maximally. On baseline and reassessment days the relevant existing workout
 interval is identified, and an optional count can be saved after completion.
@@ -87,9 +95,10 @@ Progress.
 Export a JSON backup regularly. Browser storage is local to the
 browser profile and may be cleared or evicted. JSON backups are unencrypted;
 store them privately. Restore merges records by their IDs and replaces the
-current interrupted snapshot and, for version 2 backups, the platform
-configuration. Version 1 backups leave any existing platform configuration
-unchanged. CSV exports the session history.
+current interrupted snapshot and, for version 2 or later backups, the platform
+configuration. Version 3 backups also include band guidance; older backups
+leave any existing band guidance unchanged. Version 1 backups leave any
+existing platform configuration unchanged. CSV exports the session history.
 
 ## Design and verification
 

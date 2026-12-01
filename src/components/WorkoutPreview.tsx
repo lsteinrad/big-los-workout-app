@@ -1,4 +1,6 @@
 import { useEffect, useRef } from 'react';
+import { bandGuidance } from '../bands';
+import type { BandConfiguration } from '../engine';
 import { exercises, type Session, type TimelineKind } from '../program';
 
 const phaseNames: Record<TimelineKind, string> = {
@@ -18,7 +20,7 @@ export function equipmentForSession(session: Session): string[] {
   return items.filter(item => !item.endsWith(' (optional)') || !items.includes(item.replace(' (optional)', '')));
 }
 
-export function WorkoutPreview({ session, onClose }: { session: Session; onClose: () => void }) {
+export function WorkoutPreview({ session, onClose, bands }: { session: Session; onClose: () => void; bands: BandConfiguration | null }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     dialog.current?.showModal();
@@ -29,12 +31,14 @@ export function WorkoutPreview({ session, onClose }: { session: Session; onClose
     : ['warmup', 'work', 'finisher', 'cooldown'] as const;
   const work = session.timeline.find(interval => interval.kind === 'work');
   const rest = session.timeline.find(interval => interval.kind === 'rest');
+  const bandNotes = [...new Set(session.exerciseIds.map(id => bandGuidance(id, bands)).filter((note): note is string => note !== null))];
 
   return <dialog ref={dialog} className="workout-preview" id="workout-preview" aria-labelledby="preview-title" onClose={onClose}>
     <div className="preview-toolbar"><button type="button" className="button-secondary" onClick={() => dialog.current?.close()} aria-label="Close workout preview">Close</button></div>
     <p className="eyebrow">{session.date} · 30 minutes</p>
     <h2 id="preview-title">{session.title}</h2>
     <p><strong>Equipment:</strong> {equipmentForSession(session).join(', ')}.</p>
+    {bandNotes.map(note => <p key={note}><strong>Band:</strong> {note}</p>)}
     <p className="muted">Preview only. This does not start or change your prescribed workout.</p>
     {phases.map(kind => {
       const intervals = session.timeline.filter(interval => interval.kind === kind);
