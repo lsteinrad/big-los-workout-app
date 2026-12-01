@@ -4,6 +4,7 @@ import './ExerciseIllustration.css';
 type Movement =
   | 'curl' | 'chestPress' | 'row' | 'lateralRaise' | 'bandLateralRaise' | 'pullApart'
   | 'sitToStand' | 'hipAbduction' | 'bandHipAbduction' | 'legExtension' | 'kneeLift' | 'calfRaise' | 'supportedCalfRaise'
+  | 'supportedSquat' | 'standingKneeRaise' | 'standingMarch' | 'standingSideStep' | 'standingBoxing' | 'standingJack' | 'standingHamstringCurl'
   | 'crunch' | 'crossCrunch' | 'rotation' | 'sideBend' | 'bridge' | 'birdDog'
   | 'boxing' | 'jack' | 'march' | 'toeTap' | 'overheadReach'
   | 'cloudHands' | 'holdingBall' | 'pushingWaves' | 'partingMane' | 'raisingEnergy'
@@ -28,6 +29,13 @@ const movementsByName: Record<string, Movement> = {
   'seated leg extensions': 'legExtension',
   'seated alternating knee lifts': 'kneeLift',
   'supported calf raises': 'supportedCalfRaise',
+  'supported partial squats': 'supportedSquat',
+  'supported standing knee raises': 'standingKneeRaise',
+  'supported standing march': 'standingMarch',
+  'supported standing hamstring curls': 'standingHamstringCurl',
+  'supported side steps': 'standingSideStep',
+  'supported standing boxing': 'standingBoxing',
+  'supported step jacks': 'standingJack',
   'seated calf raises': 'calfRaise',
   'seated crunches': 'crunch',
   'seated cross body crunches': 'crossCrunch',
@@ -61,6 +69,13 @@ const descriptions: Record<Movement, string> = {
   kneeLift: 'Seated knee lift: one knee rises while the other foot stays on the floor.',
   calfRaise: 'Seated calf raise: heels lift while the balls of the feet stay on the floor.',
   supportedCalfRaise: 'Supported calf raise: standing behind the chair with hands on its back, heels lifted.',
+  supportedSquat: 'Supported partial squat: hold a stable chair back, bend the knees and send the hips back a comfortable amount.',
+  standingKneeRaise: 'Supported standing knee raise: hold a stable chair back and lift one knee comfortably, then alternate.',
+  standingMarch: 'Supported standing march: hold a stable chair back while alternating controlled foot lifts.',
+  standingHamstringCurl: 'Supported standing hamstring curl: hold a stable chair back and gently lift one heel behind you.',
+  standingSideStep: 'Supported side step: hold stable support and step one foot to the side, then return and alternate.',
+  standingBoxing: 'Supported standing boxing: hold the chair with one hand and punch gently away from it with the other.',
+  standingJack: 'Supported step jack: hold the chair with one hand, step the outside foot out and open the free arm.',
   crunch: 'Seated crunch: torso gently rounds forward, hands resting on the thighs.',
   crossCrunch: 'Seated cross-body crunch: turn gently toward the opposite lifted knee, fingertips beside the head.',
   rotation: 'Seated rotation: torso turns gently to one side while the hips stay on the chair.',
@@ -103,6 +118,24 @@ function Body({ children }: { children: ReactNode }) {
 }
 
 function FrontScene({ movement }: { movement: Movement }) {
+  if (movement === 'standingSideStep') {
+    return <>
+      <Body>
+        <path d="M160 52 L160 112 M160 70 L130 91 L110 105 M160 70 L190 91 L210 105 M160 112 L143 152 L110 185 L122 185 M160 112 L176 152 L176 185 L188 185" />
+      </Body>
+      <Head x={160} y={38} />
+      <path d="M80 108 H240 M90 108 V190 M230 108 V190" className="exercise-illustration__chair" />
+    </>;
+  }
+  if (movement === 'standingJack') {
+    return <>
+      <g transform="translate(95 0)"><Chair side /></g>
+      <Body>
+        <path d="M160 52 L160 112 M160 70 L182 80 L200 80 M160 70 L139 62 L112 49 M160 112 L145 150 L125 185 L137 185 M160 112 L175 150 L175 185 L187 185" />
+      </Body>
+      <Head x={160} y={38} />
+    </>;
+  }
   let torso = 'M160 66 L160 125';
   let legs = 'M160 125 L133 145 L133 185 M160 125 L187 145 L187 185 M122 185h18 M180 185h18';
   let arms = 'M160 79 L135 91 L130 120 M160 79 L185 91 L190 120';
@@ -206,6 +239,29 @@ function SideScene({ movement }: { movement: Movement }) {
       <Head x={68} y={43} />
     </>;
   }
+  if (['supportedSquat', 'standingKneeRaise', 'standingMarch', 'standingBoxing', 'standingHamstringCurl'].includes(movement)) {
+    let head = { x: 65, y: 42 };
+    let torso = 'M65 56 L65 112';
+    let legs = 'M65 112 L60 152 L60 185 L72 185 M65 112 L75 152 L75 185 L87 185';
+    let arms = 'M65 70 L85 80 L105 80 M65 76 L86 88 L105 84';
+    if (movement === 'supportedSquat') {
+      head = { x: 63, y: 46 };
+      torso = 'M63 60 L55 108';
+      legs = 'M55 108 L70 137 L62 185 L74 185 M55 108 L82 137 L77 185 L89 185';
+      arms = 'M63 73 L80 82 L105 80 M63 78 L80 89 L105 84';
+    } else if (movement === 'standingKneeRaise' || movement === 'standingMarch') {
+      legs = 'M65 112 L59 150 L59 185 L71 185 M65 112 L85 110 L86 148 L98 148';
+    } else if (movement === 'standingHamstringCurl') {
+      legs = 'M65 112 L59 150 L59 185 L71 185 M65 112 L63 149 L43 126 L33 126';
+    } else if (movement === 'standingBoxing') {
+      arms = 'M65 70 L85 80 L105 80 M65 76 L46 83 L20 83';
+    }
+    return <>
+      <Chair side />
+      <Body><path d={torso} /><path d={legs} /><path d={arms} /></Body>
+      <Head {...head} />
+    </>;
+  }
   let head = { x: 149, y: 51 };
   let torso = 'M149 65 L145 124';
   let legs = 'M145 124 L205 130 L205 185 L220 185';
@@ -283,6 +339,7 @@ function FloorScene({ movement }: { movement: 'bridge' | 'birdDog' }) {
 const sideMovements: Movement[] = [
   'chestPress', 'row', 'sitToStand', 'legExtension', 'kneeLift', 'crunch',
   'boxing', 'march', 'toeTap', 'supportedCalfRaise', 'pushingWaves', 'raisingEnergy',
+  'supportedSquat', 'standingKneeRaise', 'standingMarch', 'standingBoxing', 'standingHamstringCurl',
 ];
 
 export default function ExerciseIllustration({ name }: { name: string }) {

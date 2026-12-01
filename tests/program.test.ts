@@ -38,7 +38,7 @@ describe('training program schedule', () => {
 
   it('uses the prescribed minute-by-minute warmup, finisher and cooldown on every applicable date', () => {
     const warmup = ['Relaxed breathing', 'Shoulder rolls and arm circles', 'Seated marching', 'Gentle torso rotations', 'Ankle movements and heel raises'];
-    const finisher = ['Seated marching', 'Alternating toe taps', 'Seated boxing', 'Low-impact chair jumping jacks', 'Gentle seated marching'];
+    const finisher = ['Seated marching', 'Supported standing knee raises', 'Supported standing boxing', 'Supported step jacks', 'Gentle seated marching'];
     const cooldown = ['Seated hamstring stretch', 'Seated chest stretch', 'Shoulder stretch', 'Seated calf stretch', 'Relaxed breathing'];
     const mobility = ['Ankle circles', 'Knee rocks', 'Alternating heel slides', 'Pelvic tilts', 'Glute squeezes'];
     for (const day of programSchedule) {
@@ -129,5 +129,25 @@ describe('training program schedule', () => {
     expect(raises.positioning).toMatch(/under both feet/i);
     expect(raises.resistance).toMatch(/empty hands/i);
     expect([raises.equipment.join(' '), raises.positioning, raises.resistance].join(' ')).not.toMatch(/hand weights/i);
+  });
+
+  it('uses supported standing movements without changing the seated assessment intervals', () => {
+    expect(sessionExercises.B).toContain('supported-squats');
+    expect(sessionExercises.B).toContain('standing-knee-raises');
+    expect(sessionExercises.D).toEqual(['standing-march', 'standing-side-steps', 'standing-boxing', 'standing-jacks', 'standing-hamstring-curls']);
+    for (const id of [...sessionExercises.D, 'supported-squats'] as const) {
+      expect(exercises[id].safety).toMatch(/support|standing/i);
+      expect(exercises[id].safety).toMatch(/seat|sit/i);
+    }
+    for (const date of ['2026-12-02', '2026-12-30']) {
+      expect(getSessionForDate(date)!.timeline.find(interval => interval.kind === 'work')).toMatchObject({
+        exerciseId: 'sit-to-stands', round: 1, durationSeconds: 30,
+      });
+    }
+    for (const date of ['2026-12-03', '2026-12-30']) {
+      expect(getSessionForDate(date)!.timeline.find(interval => interval.kind === 'finisher')).toMatchObject({
+        label: 'Seated marching', durationSeconds: 60,
+      });
+    }
   });
 });

@@ -17,6 +17,12 @@ weight-rated chair without wheels, inspect bands, and move slowly between
 positions. The vibration platform is not prescribed: no device-specific
 limits or medical clearance have been verified.
 
+The lower-body and cardio circuits include supported partial squats, standing
+knee raises and other low-impact standing movements. Keep a stable chair or
+counter within reach; use the stated seated alternatives if standing is unsafe.
+The effort should remain conversational, not maximal. Consult a clinician
+before beginning, especially given a history of high blood pressure.
+
 ## Windows setup
 
 Install [Node.js](https://nodejs.org/) 24 LTS and double-click `launch.bat`.

@@ -1,6 +1,7 @@
 export type ExerciseId =
   | 'band-curls' | 'band-chest-press' | 'band-rows' | 'lateral-raises' | 'band-pull-aparts'
   | 'sit-to-stands' | 'hip-abductions' | 'leg-extensions' | 'knee-lifts' | 'calf-raises'
+  | 'supported-squats' | 'standing-knee-raises' | 'standing-march' | 'standing-side-steps' | 'standing-boxing' | 'standing-jacks' | 'standing-hamstring-curls'
   | 'cross-body-crunches' | 'torso-rotations' | 'side-bends' | 'glute-bridges' | 'bird-dogs'
   | 'boxing' | 'seated-jacks' | 'power-marching' | 'toe-taps' | 'overhead-reaches'
   | 'cloud-hands' | 'holding-ball' | 'pushing-waves' | 'parting-mane' | 'raising-energy';
@@ -115,6 +116,69 @@ export const exercises: Record<ExerciseId, Exercise> = {
     mistakes: ['Bouncing', 'Rolling ankles outward'],
     safety: 'Keep both hands on stable support; if standing is unsafe, do heel raises while seated.',
     coaching: 'Keep your weight centered over your toes.', resistance: 'Body weight only; seated heel raises are gentler.',
+  },
+  'supported-squats': {
+    id: 'supported-squats', name: 'Supported partial squats', category: 'lower-body', equipment: ['stable chair or counter'],
+    positioning: 'Stand with feet about hip-width apart, holding a stable chair back or counter with both hands.',
+    instructions: ['Send your hips back and bend your knees a comfortable amount, keeping your feet planted.', 'Press through your feet to return upright without locking your knees.'],
+    breathing: 'Inhale as you lower; exhale as you rise without holding your breath.',
+    mistakes: ['Dropping quickly', 'Letting knees collapse inward'],
+    safety: 'Keep support steady and use a shallow, pain-free range. If standing is unsafe, sit and practice a gentle forward lean instead.',
+    coaching: 'Move smoothly and keep a comfortable pace.', resistance: 'Body weight only; reduce the depth or use a chair sit-to-stand if needed.',
+  },
+  'standing-knee-raises': {
+    id: 'standing-knee-raises', name: 'Supported standing knee raises', category: 'lower-body', equipment: ['stable chair or counter'],
+    positioning: 'Stand upright behind a stable chair or at a counter with both hands on the support.',
+    instructions: ['Lift one knee to a comfortable height without leaning back.', 'Lower the foot fully and alternate sides.'],
+    breathing: 'Breathe steadily; exhale gently on each lift.',
+    mistakes: ['Leaning backward', 'Raising the knee beyond a steady range'],
+    safety: 'Keep both hands on the support and use a low lift. If standing is unsafe, do seated knee lifts.',
+    coaching: 'Move with control and keep a conversational pace.', resistance: 'Body weight only; lower the knee lift or sit down if needed.',
+  },
+  'standing-march': {
+    id: 'standing-march', name: 'Supported standing march', category: 'cardio', equipment: ['stable chair or counter'],
+    positioning: 'Stand tall behind a stable chair or at a counter with both hands on the support.',
+    instructions: ['Alternate lifting and lowering your feet in a controlled march.', 'Set each foot down before lifting the other.'],
+    breathing: 'Breathe continuously and evenly.',
+    mistakes: ['Leaning backward', 'Moving too quickly for balance'],
+    safety: 'Keep both hands on stable support. If standing is unsafe, march while seated.',
+    coaching: 'Land each foot softly and keep talking comfortably.', resistance: 'No resistance; reduce the pace or lift as needed.',
+  },
+  'standing-hamstring-curls': {
+    id: 'standing-hamstring-curls', name: 'Supported standing hamstring curls', category: 'cardio', equipment: ['stable chair or counter'],
+    positioning: 'Stand upright behind a stable chair or at a counter with both hands on the support.',
+    instructions: ['Gently bend one knee to lift your heel toward your backside without moving the thigh forward.', 'Lower the foot fully, then alternate sides.'],
+    breathing: 'Breathe steadily; exhale gently on each lift.',
+    mistakes: ['Arching the back', 'Swinging the leg'],
+    safety: 'Keep both hands on stable support and use a comfortable range. If standing is unsafe, march while seated.',
+    coaching: 'Move slowly and keep your hips steady.', resistance: 'Body weight only; lower the lift or use the seated alternative.',
+  },
+  'standing-side-steps': {
+    id: 'standing-side-steps', name: 'Supported side steps', category: 'cardio', equipment: ['stable chair or counter', 'clear floor space'],
+    positioning: 'Stand facing a stable counter or chair back with both hands resting on it and feet hip-width apart.',
+    instructions: ['Step one foot a small distance to the side and bring the other foot toward it.', 'Step back the other way, keeping both hands within comfortable reach of support.'],
+    breathing: 'Breathe naturally throughout.',
+    mistakes: ['Crossing the feet', 'Reaching beyond the support'],
+    safety: 'Use small steps on a nonslip floor; if standing is unsafe, step feet out and in while seated.',
+    coaching: 'Keep each step controlled and comfortable.', resistance: 'No resistance; shorten the step or use the seated alternative.',
+  },
+  'standing-boxing': {
+    id: 'standing-boxing', name: 'Supported standing boxing', category: 'cardio', equipment: ['stable chair or counter'],
+    positioning: 'Stand beside a stable chair or counter with one hand on the support, feet comfortably apart and your free hand near your chest.',
+    instructions: ['Punch the free hand gently forward below shoulder height and bring it back.', 'Switch supporting hands carefully to repeat on the other side.'],
+    breathing: 'Exhale softly with each punch and breathe in between.',
+    mistakes: ['Locking the elbow', 'Punching forcefully or twisting sharply'],
+    safety: 'Keep one hand on the stable support and punch away from it. If standing is unsafe, box while seated.',
+    coaching: 'Stay tall and move with control, not force.', resistance: 'No weights; slow down or sit if needed.',
+  },
+  'standing-jacks': {
+    id: 'standing-jacks', name: 'Supported step jacks', category: 'cardio', equipment: ['stable chair or counter', 'clear floor space'],
+    positioning: 'Stand beside a stable chair or counter with one hand on the support and feet comfortably apart.',
+    instructions: ['Step the outside foot to the side while opening the free arm to a comfortable height.', 'Return to center; carefully turn and switch support hands to use the other side.'],
+    breathing: 'Breathe steadily throughout.',
+    mistakes: ['Jumping', 'Reaching beyond balance'],
+    safety: 'Keep one hand on stable support and step rather than jump. If standing is unsafe, do the movement seated.',
+    coaching: 'Keep the steps low impact and the pace conversational.', resistance: 'No resistance; use a smaller step or seated alternative.',
   },
   'cross-body-crunches': {
     id: 'cross-body-crunches', name: 'Seated cross-body crunches', category: 'core', equipment: ['stable chair'],

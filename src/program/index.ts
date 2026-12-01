@@ -32,9 +32,9 @@ export interface Session extends ScheduledSession {
 
 export const sessionExercises: Record<SessionCode, readonly ExerciseId[]> = {
   A: ['band-curls', 'band-chest-press', 'band-rows', 'lateral-raises', 'band-pull-aparts'],
-  B: ['sit-to-stands', 'hip-abductions', 'leg-extensions', 'knee-lifts', 'calf-raises'],
+  B: ['sit-to-stands', 'hip-abductions', 'supported-squats', 'standing-knee-raises', 'calf-raises'],
   C: ['cross-body-crunches', 'torso-rotations', 'side-bends', 'glute-bridges', 'bird-dogs'],
-  D: ['boxing', 'seated-jacks', 'power-marching', 'toe-taps', 'overhead-reaches'],
+  D: ['standing-march', 'standing-side-steps', 'standing-boxing', 'standing-jacks', 'standing-hamstring-curls'],
   E: ['cloud-hands', 'holding-ball', 'pushing-waves', 'parting-mane', 'raising-energy'],
 };
 
@@ -70,6 +70,7 @@ export const programSchedule: readonly ScheduledSession[] = [
 interface Minute {
   label: string;
   guidance: string;
+  exerciseId?: ExerciseId;
 }
 
 const warmup: readonly Minute[] = [
@@ -81,10 +82,10 @@ const warmup: readonly Minute[] = [
 ];
 const finisher: readonly Minute[] = [
   { label: 'Seated marching', guidance: 'Sit tall and alternate lifting your feet at a comfortable pace.' },
-  { label: 'Alternating toe taps', guidance: 'Tap one toe forward and return it, then alternate sides while sitting tall.' },
-  { label: 'Seated boxing', guidance: 'Alternate gentle forward punches below shoulder height without locking elbows.' },
-  { label: 'Low-impact chair jumping jacks', guidance: 'Step one foot out while opening your arms comfortably, return to center, and alternate sides. Stay seated.' },
-  { label: 'Gentle seated marching', guidance: 'Slow the pace, alternate lifting your feet, and breathe comfortably.' },
+  { label: 'Supported standing knee raises', exerciseId: 'standing-knee-raises', guidance: 'Stand slowly with stable support, then alternate comfortable knee lifts. Continue your transition during this minute if needed; sit for knee lifts if standing is unsafe.' },
+  { label: 'Supported standing boxing', exerciseId: 'standing-boxing', guidance: 'Keep one hand on stable support and punch gently with the other; switch sides carefully. Sit to box if standing is unsafe.' },
+  { label: 'Supported step jacks', exerciseId: 'standing-jacks', guidance: 'Hold stable support and step out while opening the free arm; switch sides carefully. Step rather than jump, or do this seated.' },
+  { label: 'Gentle seated marching', guidance: 'Sit down slowly using stable support, then alternate lifting your feet and breathe comfortably. Continue the transition during this minute if needed.' },
 ];
 const mobility: readonly Minute[] = [
   { label: 'Ankle circles', guidance: 'Transition slowly within this time to lie on a mat only if you can get down and back up safely; otherwise remain seated. Circle each ankle gently, alternating sides.' },
@@ -119,7 +120,7 @@ export function getSessionForDate(date: string): Session | undefined {
     elapsed += durationSeconds;
   };
   const addMinutes = (kind: TimelineKind, minutes: readonly Minute[]) => {
-    for (const minute of minutes) add(kind, 60, minute.guidance, undefined, undefined, minute.label);
+    for (const minute of minutes) add(kind, 60, minute.guidance, minute.exerciseId, undefined, minute.label);
   };
 
   addMinutes('warmup', warmup);

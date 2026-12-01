@@ -36,6 +36,10 @@
 
 ## Remaining limitations
 
+- The more active supported standing movements and their schematic
+  illustrations have not been assessed by an exercise professional or
+  clinician. They retain seated safety alternatives; they are not medical
+  clearance or an individualized intensity prescription.
 - The calendar reminder export and previews were tested in desktop and
   emulated mobile Chromium. Importing the calendar file and receiving an
   alert were not tested on a physical phone or calendar app. An imported

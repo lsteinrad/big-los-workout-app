@@ -12,7 +12,8 @@ const phaseNames: Record<TimelineKind, string> = {
 };
 
 export function equipmentForSession(session: Session): string[] {
-  const items = [...new Set(session.exerciseIds.flatMap(id => exercises[id].equipment))];
+  const ids = [...new Set(session.timeline.flatMap(interval => interval.exerciseId ? [interval.exerciseId] : []))];
+  const items = [...new Set(ids.flatMap(id => exercises[id].equipment))];
   if (session.code === 'E') items.push('yoga mat (optional for mobility)');
   return items.filter(item => !item.endsWith(' (optional)') || !items.includes(item.replace(' (optional)', '')));
 }
